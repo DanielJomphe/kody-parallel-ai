@@ -26,6 +26,7 @@ base=$(git rev-parse FETCH_HEAD)
 git merge-base --is-ancestor "$base" "$commit" || { echo "push-main: Kody main $base is not an ancestor of $commit; fetch it from $REMOTE and merge it into main first" >&2; fail base; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/push-main.XXXXXX") || fail export
 { mkdir "$work/tree" && git archive -o "$work/tree.tar" "$commit" && tar -x -f "$work/tree.tar" -C "$work/tree"; } || fail export
+name=$(cd "$work/tree" && node -p 'require("./package.json").name') || fail export
 check() {
 	reason=$1
 	shift
@@ -37,7 +38,6 @@ check typecheck npm run --if-present typecheck
 check dev-check $KODY dev check --target mock
 branch="publish/$(printf %.12s "$commit")"
 git push -q "$REMOTE" "$commit:refs/heads/$branch" || fail push
-name=$(cd "$work/tree" && node -p 'require("./package.json").name') || fail export
 subject=$(git log -1 --format=%s "$commit")
 $KODY package mr list "$PACKAGE_ID" --json > "$work/list" 2>"$work/err" || { cat "$work/err" >&2; fail mr-list; }
 id=$(node -e '

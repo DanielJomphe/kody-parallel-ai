@@ -151,6 +151,8 @@ the website. The API cannot merge it (`owner_must_merge`).
    `git fetch https://kody.codes/@danj/parallel.git main`, merge
    `FETCH_HEAD` into `main` (do not rebase: `main` is already on GitHub),
    push `main` to the `github` remote, and run the script again.
+   `reason=no-change` means Kody's `main` already is the HEAD commit, so
+   there is nothing to propose.
 2. Send the user that link. Never send a link from a plain `git push`, the
    Repo tab, or the Settings page. The user reads the diff and clicks Merge.
    Kody runs its publish checks then. A failed check is listed on the page,
