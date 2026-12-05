@@ -132,6 +132,40 @@ the run.
 Do not loop on `research-get` inside one `execute` run. Each call is short,
 and a loop of waits can exceed the run's time limit.
 
+## Publishing
+
+The package is publish-locked on Kody, so Kody refuses any push to its
+`main`. A change goes live only when the user merges a Kody merge request on
+the website. The API cannot merge it (`owner_must_merge`).
+
+1. On the user's word, check out `main` with the change, then run
+   `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
+   `npm ci`, `npm test`, and Kody's `dev check`. It then pushes that commit
+   to the branch `publish/<first 12 characters of the SHA>` on Kody, not to
+   the `github` remote, and opens a merge request, or finds the one already
+   open for that commit. On a pass, its last two stdout lines are
+   `merge_request=<link>` and `status=pass`. Any failure ends with
+   `status=fail` and a `reason=` line naming the step, and prints no link.
+   `reason=base` means Kody's `main` has a commit that local `main` lacks,
+   such as a Kody codemod merge request the user merged. Fetch it with
+   `git fetch https://kody.codes/@danj/parallel.git main`, merge
+   `FETCH_HEAD` into `main` (do not rebase: `main` is already on GitHub),
+   push `main` to the `github` remote, and run the script again.
+   `reason=no-change` means Kody's `main` already is the HEAD commit, so
+   there is nothing to propose.
+2. Send the user that link. Never send a link from a plain `git push`, the
+   Repo tab, or the Settings page. The user reads the diff and clicks Merge.
+   Kody runs its publish checks then. A failed check is listed on the page,
+   and nothing merges. A credential check can ask the user to approve first.
+   When a run on a newer commit opens a new request, tell the user to reject
+   the older one.
+3. When the user says it is merged, check that `packageGet` shows the commit
+   as `serving_commit`, then run the live checks below.
+
+Never push to Kody's `main`, and never run `kody package publish`. Propose
+each of your changes only through the script. It holds this package's id and
+Kody remote.
+
 ## Live checks
 
 Run these from `execute`, in order. Parallel bills about $0.007 in total,

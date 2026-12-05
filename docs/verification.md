@@ -7,9 +7,11 @@ edit it here.
 
 Report a run by its term in bold with its emoji, then its duration and load in
 code font, then its outcome: "Ran the **test suite 📦** (`1 s; CPU`) ✅
-pass." Add ⚠️ limits when a pass proves less than its name suggests. Its
-only verification script is `npm test`, which reports in Node's test runner
-format and prints no `status=` line.
+pass." Add ⚠️ limits when a pass proves less than its name suggests.
+`npm test` reports in Node's test runner format and prints no `status=`
+line. `scripts/push-main.sh` ends with `status=pass` just after
+`merge_request=<link>`, or with `status=fail` and a `reason=` line naming the
+failed step, and no link.
 
 ## Glossary
 
@@ -50,6 +52,9 @@ format and prints no `status=` line.
 | Name | Kind | Stage | Duration and load | Limits |
 |---|---|---|---|---|
 | `npm test` | **Suite 📦** | edit loop, pre-publish | `1 s; CPU` | Offline: `fetch` is a stub and Kody storage is in-memory SQLite, so it proves no live behavior of Parallel or Kody. |
+| `scripts/push-main.sh` | **Gate 🚧**, keeper 🔑 the script | pre-publish | `15–28 s; CPU + disk + network` (2 runs, against a local remote) | Holds `npm ci`, `npm test`, and Kody's `dev check` on a clean export of HEAD before it pushes a `publish/` branch to Kody and opens a merge request. The dev check reads the live credential placements, so an approval given later can change its result. |
+| Kody publish checks | **Gate 🚧**, keeper 🔑 Kody | publish, when the owner clicks Merge | `unmeasured; network` | Outside name: Kody's `checks_failed`. A failure lists its checks on the merge request page, and a credential check can need the owner's approval first. |
+| Merge | **Gate 🚧**, keeper 🔑 the owner | publish | `attention` | The package is publish-locked on Kody, which refuses pushes to `main`; no change goes live before the owner merges its merge request on the website. |
 | Live checks (`AGENTS.md`) | **Suite 📦** of shallow checks | post-publish | calls `≤ 75 s`, then `research-get` polls 30 s apart until the `lite` run is done, or stops at `action_required`, an error, or an unknown status, as `AGENTS.md` lists; `network + quota` ($0.007, 11 mills) | One of each paid call, the two refusals, and the budget count; the agent compares each result with the expectations listed there. `counted` can differ when another caller makes a paid call at the same time. |
 
 A budget error on the first paid call (`search`) means today's remaining
