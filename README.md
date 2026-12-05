@@ -133,6 +133,27 @@ SQLite database from `node:sqlite` and load through `module.registerHooks`,
 so they need Node 22.15 or later. They
 make no network calls.
 
+## Publish and merge
+
+The package is publish-locked, so Kody refuses any push to `main`. A change
+goes live only after the owner merges its merge request on the Kody website.
+On the owner's word, run `scripts/push-main.sh` on `main`. On a clean export
+of the HEAD commit, it installs the dependencies with `npm ci`, runs
+`npm test` and Kody's `dev check`, pushes that commit to a `publish/` branch
+on Kody, and opens a merge request, or finds the one already open for that
+commit.
+
+- A pass prints `merge_request=<link>` and then `status=pass`, last.
+- Any failure prints `status=fail` and a `reason=` line naming the step, and
+  no link.
+- The owner opens that link, reads the diff, and clicks Merge. Kody runs its
+  publish checks then. A failed check is listed on the page, and nothing
+  merges. A credential check can ask the owner to approve first.
+
+Each package that imports this one bundles a snapshot of it, and Kody does
+not republish importers. After a merge, republish each importer that needs
+the change, through its own publish flow.
+
 ## License
 
 MIT. See the `LICENSE` file.
