@@ -49,7 +49,7 @@ const parseInput = strictInput('@danj/parallel/research-get', { runId: text() })
  */
 export default async function researchGet(input) {
   const { runId } = parseInput(input)
-  const client = parallel(DEADLINES['research-get'])
+  const client = await parallel(DEADLINES['research-get'])
   const run = await client.taskRun.retrieve(runId, BUDGETS.retrieve)
   const outcome = OUTCOMES[run.status] ?? UNKNOWN
   if (run.status !== 'completed') return project(run, outcome)

@@ -64,9 +64,10 @@ export default async function researchStart(input) {
     fallback: parsed.fallbackProcessor && charge(parsed.fallbackProcessor),
     pool: parsed.pool,
   })
+  const client = await parallel(DEADLINES['research-start'])
   let run
   try {
-    run = await parallel(DEADLINES['research-start']).taskRun.create(
+    run = await client.taskRun.create(
       { input: parsed.input, processor, task_spec: TASK_SPECS[parsed.output](parsed.description) },
       BUDGETS.create,
     )

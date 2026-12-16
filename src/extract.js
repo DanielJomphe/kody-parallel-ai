@@ -35,7 +35,7 @@ const parseInput = strictInput('@danj/parallel/extract', {
 export default async function extract(input) {
   const { urls, objective, queries, fullContent, maxCharsTotal } = parseInput(input)
   await reserve({ kind: 'extract', units: urls.length * EXTRACT_MILLS_PER_URL })
-  const response = await parallel(DEADLINES.extract).extract(
+  const response = await (await parallel(DEADLINES.extract)).extract(
     {
       urls,
       objective,

@@ -11,7 +11,10 @@ words in `docs/verification.md`.
 - Never ask the user for the Parallel API key in chat. To set or replace
   it, send this link and wait until the user says it is saved:
   `https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai`
-- Deep research costs up to $0.30 per run. Use `pro` (the default) or a
+  A new key also needs its inject set to the header `x-api-key`, format
+  `{value}`, as `README.md` "Set it up" says. With the user's OK, set it
+  with `credentialUpdate` through the MCP `api` tool; Kody refuses that
+  change from `execute`.- Deep research costs up to $0.30 per run. Use `pro` (the default) or a
   cheaper processor unless the user asks for `ultra`. When the user asks
   for `ultra2x`, `ultra4x`, or `ultra8x`, say that the package caps research
   at `ultra`. Do not call `api.parallel.ai` yourself to get around the cap.
@@ -285,7 +288,7 @@ Any other failure throws the `parallel-web` SDK error. A reply error has a
 
 | `status` | Meaning | What to do |
 | --- | --- | --- |
-| 401 | The key is missing or wrong | Send the secret link above |
+| 401 | The key is missing or wrong, or its inject is not the `x-api-key` header | Check the inject (see "Rules"), then send the secret link above |
 | 404 | `research-get` got an unknown `runId` | Check the run id |
 | 422 | Parallel refused the input | Read the message and fix the input |
 | 429 | Rate limit | Wait a minute, then try again |

@@ -1,7 +1,12 @@
+import { credential } from 'kody:runtime'
 import Parallel from 'parallel-web'
 
-// Kody replaces this placeholder in the outgoing x-api-key header.
-export const API_KEY = '{{secret:parallel-api-key}}'
+/**
+ * The SDK refuses to start without an API key, but the real one never
+ * reaches this code: the `parallel-api-key` credential's inject, an
+ * `x-api-key` header, replaces this value at Kody's network boundary.
+ */
+const SDK_KEY = 'set-by-kody-credential'
 
 /**
  * Per-request SDK timeouts. Nothing retries: the SDK sleeps for whatever
@@ -29,26 +34,31 @@ export const DEADLINES = {
 }
 
 /**
- * Build a Parallel client for one export call. Every request it makes,
- * body reads included, stops once `deadlineMs` has passed since this call.
+ * Build a Parallel client for one export call. Opening the
+ * `parallel-api-key` credential and every request the client makes, body
+ * reads included, stop once `deadlineMs` has passed since this call.
  * Pass a `BUDGETS` entry as each request's options.
- * The wrapper reads `globalThis.fetch` per request, so it uses the
- * runtime's fetch. It sends no `signal`: a Kody package app's fetch crosses
- * an RPC boundary that refuses one ("AbortSignal serialization is not
- * enabled."). It honors the SDK's signal and the deadline itself, and the
- * request underneath runs on until its isolate ends it.
+ * Requests go through the credential's `fetch`, which adds the key. They
+ * carry no `signal`: Kody's fetch crosses an RPC boundary that refuses one
+ * ("AbortSignal serialization is not enabled."). The wrapper honors the
+ * SDK's signal and the deadline itself, and the request underneath runs on
+ * until its isolate ends it.
+ *
+ * Await it before any `try` that reports a failed request, so that a
+ * credential error, such as an unbound need, throws as itself.
  *
  * @param {number} deadlineMs
- * @returns {Parallel}
+ * @returns {Promise<Parallel>}
  */
-export function parallel(deadlineMs) {
+export async function parallel(deadlineMs) {
   const deadline = AbortSignal.timeout(deadlineMs)
+  const key = await untilAbort(credential('parallel-api-key'), deadline)
   return new Parallel({
-    apiKey: API_KEY,
+    apiKey: SDK_KEY,
     maxRetries: 0,
     fetch: async (url, { signal, ...init } = {}) => {
       const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
-      const response = await untilAbort(globalThis.fetch(url, init), stop)
+      const response = await untilAbort(key.fetch(url, init), stop)
       if (response.body === null) return response
       const body = response.body.pipeThrough(new TransformStream(), { signal: stop })
       return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })

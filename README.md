@@ -63,7 +63,13 @@ Times exclude queueing. `research-options` returns the same times.
 2. Open the
    [Kody secret page for `parallel-api-key`](https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai)
    and paste the key. The link limits the secret to `api.parallel.ai`.
-3. Ask your agent to run a search. If it returns results, the key works.
+3. Make Kody send the key as Parallel expects, in an `x-api-key` header.
+   Kody sends a key as a Bearer header unless told otherwise, and Parallel
+   then answers 401. On the key's page under Secrets in Kody, set Inject to
+   the header `x-api-key` with the format `{value}`. Or ask your agent to
+   do it with Kody's `credentialUpdate` operation, through the MCP `api`
+   tool; Kody refuses that change from `execute`.
+4. Ask your agent to run a search. If it returns results, the key works.
 
 Your key never passes through the agent. Never paste it into a chat.
 

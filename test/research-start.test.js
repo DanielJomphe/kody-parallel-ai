@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 
 import { BUDGETS, DEADLINES } from '../src/client.js'
 import researchStart from '../src/research-start.js'
-import { API, KEY_PLACEHOLDER, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -39,7 +39,7 @@ for (const processor of ['lite', 'base', 'core', 'core2x', 'pro', 'ultra']) {
     const [request] = fetchStub.requests
     assert.equal(request.method, 'POST')
     assert.equal(request.url, `${API}/v1/tasks/runs`)
-    assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+    assert.equal(request.headers['x-api-key'], INJECTED_KEY)
     assert.equal(request.headers['x-stainless-timeout'], '20')
     assert.deepEqual(request.body, { input: QUESTION, processor, task_spec: TEXT_SPEC })
   })
@@ -187,4 +187,16 @@ test('research-start throws a refusal from Parallel unchanged, since no run star
     message: '422 {"error":{"message":"input too long"}}',
   })
   assert.equal(fetchStub.requests.length, 1)
+})
+
+test('research-start throws a credential error unchanged and sends no request', async () => {
+  fetchStub = stubFetch()
+  const unbound = Object.assign(new Error('credential_unbound: parallel-api-key'), { code: 'credential_unbound' })
+  globalThis.kodyCredentialError = unbound
+  try {
+    await assert.rejects(researchStart({ input: QUESTION }), unbound)
+  } finally {
+    delete globalThis.kodyCredentialError
+  }
+  assert.equal(fetchStub.requests.length, 0)
 })

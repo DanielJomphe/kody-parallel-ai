@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 
 import extract from '../src/extract.js'
-import { API, KEY_PLACEHOLDER, json, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, json, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -71,7 +71,7 @@ test('extract sends every option under its wire name and projects results and pe
   const [request] = fetchStub.requests
   assert.equal(request.method, 'POST')
   assert.equal(request.url, `${API}/v1/extract`)
-  assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+  assert.equal(request.headers['x-api-key'], INJECTED_KEY)
   assert.equal(request.headers['x-stainless-timeout'], '20')
   assert.deepEqual(request.body, {
     urls: ['https://docs.parallel.ai/home', 'https://example.com/missing', 'https://example.invalid/'],

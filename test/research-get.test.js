@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 
 import researchGet from '../src/research-get.js'
-import { API, KEY_PLACEHOLDER, json, stubFetch } from './helpers.js'
+import { API, INJECTED_KEY, json, stubFetch } from './helpers.js'
 
 let fetchStub
 afterEach(() => fetchStub?.restore())
@@ -56,7 +56,7 @@ for (const status of ['queued', 'running', 'cancelling']) {
     const [request] = fetchStub.requests
     assert.equal(request.method, 'GET')
     assert.equal(request.url, RUN_URL)
-    assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+    assert.equal(request.headers['x-api-key'], INJECTED_KEY)
     assert.equal(request.headers['x-stainless-timeout'], '15')
   })
 }
@@ -83,8 +83,8 @@ test('research-get on a completed text run returns the report with its citations
   assert.deepEqual(
     fetchStub.requests.map((r) => [r.method, r.url, r.headers['x-api-key'], r.headers['x-stainless-timeout']]),
     [
-      ['GET', RUN_URL, KEY_PLACEHOLDER, '15'],
-      ['GET', RESULT_URL, KEY_PLACEHOLDER, '15'],
+      ['GET', RUN_URL, INJECTED_KEY, '15'],
+      ['GET', RESULT_URL, INJECTED_KEY, '15'],
     ],
   )
 })
