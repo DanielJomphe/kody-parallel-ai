@@ -19,7 +19,7 @@ export const BUDGETS = {
 /**
  * Wall-clock limit for one export call, response bodies included. The SDK's
  * own timeout stops once headers arrive, so a stalled body would otherwise
- * hold the call open past Kody's execute budget.
+ * hold the call open past the time limit of a hosted Kody run.
  */
 export const DEADLINES = {
   search: 25_000,
