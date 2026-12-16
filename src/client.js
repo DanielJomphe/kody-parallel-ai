@@ -31,29 +31,38 @@ export const DEADLINES = {
   extract: 25_000,
   'research-start': 25_000,
   'research-get': 35_000,
+  /** Opening the `parallel-api-key` credential, before any of the above. */
+  key: 10_000,
 }
 
 /**
- * Build a Parallel client for one export call. Opening the
- * `parallel-api-key` credential and every request the client makes, body
- * reads included, stop once `deadlineMs` has passed since this call.
- * Pass a `BUDGETS` entry as each request's options.
- * Requests go through the credential's `fetch`, which adds the key. They
- * carry no `signal`: Kody's fetch crosses an RPC boundary that refuses one
- * ("AbortSignal serialization is not enabled."). The wrapper honors the
- * SDK's signal and the deadline itself, and the request underneath runs on
- * until its isolate ends it.
+ * Open the `parallel-api-key` credential, or throw Kody's error as is.
+ * Await it before the budget reservation and before any `try` that reports
+ * a failed request, so that a credential error, such as an unbound need,
+ * counts nothing and is not mistaken for a failed request.
  *
- * Await it before the budget reservation and before any `try` that
- * reports a failed request, so that a credential error, such as an
- * unbound need, throws as itself and counts nothing.
- *
- * @param {number} deadlineMs
- * @returns {Promise<Parallel>}
+ * @returns {Promise<{ fetch: typeof fetch }>}
  */
-export async function parallel(deadlineMs) {
+export function openKey() {
+  return untilAbort(credential('parallel-api-key'), AbortSignal.timeout(DEADLINES.key))
+}
+
+/**
+ * Build a Parallel client for one export call. Every request it makes,
+ * body reads included, stops once `deadlineMs` has passed since this call.
+ * Pass a `BUDGETS` entry as each request's options.
+ * Requests go through `key.fetch`, from `openKey()`, which adds the key.
+ * They carry no `signal`: Kody's fetch crosses an RPC boundary that
+ * refuses one ("AbortSignal serialization is not enabled."). The wrapper
+ * honors the SDK's signal and the deadline itself, and the request
+ * underneath runs on until its isolate ends it.
+ *
+ * @param {{ fetch: typeof fetch }} key
+ * @param {number} deadlineMs
+ * @returns {Parallel}
+ */
+export function parallel(key, deadlineMs) {
   const deadline = AbortSignal.timeout(deadlineMs)
-  const key = await untilAbort(credential('parallel-api-key'), deadline)
   return new Parallel({
     apiKey: SDK_KEY,
     maxRetries: 0,

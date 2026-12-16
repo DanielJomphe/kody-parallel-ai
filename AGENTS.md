@@ -292,6 +292,10 @@ error throws as is, before the budget counts the call and before any
 request. Check the key's provider and inject (see "Rules"), or send the
 secret link above when there is no key.
 
+A credential error that Kody raises on the request itself, such as a host
+the key may not reach, comes after the budget counted the call, and
+`research-start` wraps it in the "may have started" error above.
+
 ### Parallel errors
 
 Any other failure throws the `parallel-web` SDK error. A reply error has a
@@ -307,16 +311,16 @@ Any other failure throws the `parallel-web` SDK error. A reply error has a
 | 429 | Rate limit | Wait a minute, then try again |
 | 5xx | Parallel failed | Try `search`, `extract`, or `research-get` again later |
 
-No export retries. Each export call uses one deadline that covers opening
-the credential, the budget reservation, its requests, and response-body
-reads: 25 seconds for `search`, `extract`, and
+No export retries. Each export call first opens the credential, within
+10 seconds. After the budget counts the call, one deadline covers its
+requests and response-body reads: 25 seconds for `search`, `extract`, and
 `research-start`, 35 seconds for `research-get`. A call cut off by its
 deadline throws, except that `research-get` treats a 408 result as not ready
 yet. The error is a `TimeoutError`, a `Request timed out.` error, or a status
 error whose message says the operation was aborted, depending on when the
-deadline hit. A deadline hit while the credential opens throws a
-`TimeoutError` before any request; `research-start` does not wrap it. For
-`research-start`, errors from its request are wrapped in the "may have
+deadline hit. A credential that does not open within its 10 seconds throws
+a `TimeoutError` before the budget counts the call; `research-start` does
+not wrap it. For `research-start`, errors from its request are wrapped in the "may have
 started" error above, except status errors from 4xx responses other than
 408, which are thrown unchanged. To retry `search`, `extract`, or `research-get`,
 call it again.

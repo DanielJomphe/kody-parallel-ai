@@ -1,6 +1,6 @@
 import { boolean, defaulted, optional } from '@remix-run/data-schema'
 
-import { BUDGETS, DEADLINES, parallel } from './client.js'
+import { BUDGETS, DEADLINES, openKey, parallel } from './client.js'
 import { positiveInteger, strictInput, text, texts } from './input.js'
 import { EXTRACT_MILLS_PER_URL, reserve } from './ledger.js'
 
@@ -34,9 +34,9 @@ const parseInput = strictInput('@danj/parallel/extract', {
  */
 export default async function extract(input) {
   const { urls, objective, queries, fullContent, maxCharsTotal } = parseInput(input)
-  const client = await parallel(DEADLINES.extract)
+  const key = await openKey()
   await reserve({ kind: 'extract', units: urls.length * EXTRACT_MILLS_PER_URL })
-  const response = await client.extract(
+  const response = await parallel(key, DEADLINES.extract).extract(
     {
       urls,
       objective,

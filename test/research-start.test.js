@@ -202,3 +202,33 @@ test('research-start throws a credential error unchanged, counts nothing, and se
   assert.equal(fetchStub.requests.length, 0)
   assert.equal((await researchOptions({})).spentMills, 0)
 })
+
+test('research-start stops a credential that never opens at its deadline, counts nothing, and sends no request', async () => {
+  const saved = DEADLINES.key
+  DEADLINES.key = 50
+  globalThis.kodyCredentialStall = true
+  try {
+    fetchStub = stubFetch()
+    await assert.rejects(researchStart({ input: QUESTION }), { name: 'TimeoutError' })
+    assert.equal(fetchStub.requests.length, 0)
+    assert.equal((await researchOptions({})).spentMills, 0)
+  } finally {
+    DEADLINES.key = saved
+    delete globalThis.kodyCredentialStall
+  }
+})
+
+test('research-start starts its deadline after a slow budget reservation', async () => {
+  storage.restore()
+  storage = stubStorage({ delayMs: 100 })
+  const saved = DEADLINES['research-start']
+  DEADLINES['research-start'] = 50
+  try {
+    fetchStub = stubFetch(queued('pro'))
+    const run = await researchStart({ input: QUESTION })
+    assert.equal(run.runId, 'trun_1')
+    assert.equal(fetchStub.requests.length, 1)
+  } finally {
+    DEADLINES['research-start'] = saved
+  }
+})
