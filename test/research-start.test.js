@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { BUDGETS, DEADLINES } from '../src/client.js'
 import researchOptions from '../src/research-options.js'
 import researchStart from '../src/research-start.js'
-import { API, INJECTED_KEY, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, INVALID_INPUT, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -105,18 +105,20 @@ const INVALID = [
 for (const [input, message] of INVALID) {
   test(`research-start rejects ${JSON.stringify(input).replace(QUESTION, '…')} without a request or a charge`, async () => {
     fetchStub = stubFetch()
-    await assert.rejects(researchStart(input), { message: `@danj/parallel/research-start: ${message}` })
+    await assert.rejects(researchStart(input), { ...INVALID_INPUT, message: `@danj/parallel/research-start: ${message}` })
     assert.equal(fetchStub.requests.length, 0)
     assert.equal(storage.db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'spend'").get().n, 0)
   })
 }
 
+const UNCONFIRMED_RUN = { name: 'UnconfirmedRunError', code: 'run_unconfirmed' }
 const UNCONFIRMED =
   'A paid run may have started anyway. Check https://platform.parallel.ai before you start another.'
 
 test('research-start does not retry a server error and warns that a run may exist', async () => {
   fetchStub = stubFetch(json(500, { error: { message: 'boom' } }))
   await assert.rejects(researchStart({ input: QUESTION }), {
+    ...UNCONFIRMED_RUN,
     message: `@danj/parallel/research-start: Parallel did not confirm the run (500 {"error":{"message":"boom"}}). ${UNCONFIRMED}`,
   })
   assert.equal(fetchStub.requests.length, 1)
@@ -125,6 +127,7 @@ test('research-start does not retry a server error and warns that a run may exis
 test('research-start does not retry a network failure and warns that a run may exist', async () => {
   fetchStub = stubFetch(networkFailure)
   await assert.rejects(researchStart({ input: QUESTION }), {
+    ...UNCONFIRMED_RUN,
     message: `@danj/parallel/research-start: Parallel did not confirm the run (Connection error.). ${UNCONFIRMED}`,
   })
   assert.equal(fetchStub.requests.length, 1)
@@ -171,6 +174,7 @@ test("research-start stops a reply whose headers never arrive at the SDK's reque
     fetchStub = stubFetch(stalledHeaders)
     const started = Date.now()
     await assert.rejects(researchStart({ input: QUESTION }), {
+      ...UNCONFIRMED_RUN,
       message: `@danj/parallel/research-start: Parallel did not confirm the run (Request timed out.). ${UNCONFIRMED}`,
     })
     assert.ok(Date.now() - started < 1_000, 'stopped at the request timeout, not the deadline')

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { DEADLINES } from '../src/client.js'
 import search from '../src/search.js'
 import researchOptions from '../src/research-options.js'
-import { API, INJECTED_KEY, json, stalledBody, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, INVALID_INPUT, json, stalledBody, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -95,7 +95,7 @@ const INVALID = [
 for (const [input, message] of INVALID) {
   test(`search rejects ${JSON.stringify(input)} without a request`, async () => {
     fetchStub = stubFetch()
-    await assert.rejects(search(input), { message: `@danj/parallel/search: ${message}` })
+    await assert.rejects(search(input), { ...INVALID_INPUT, message: `@danj/parallel/search: ${message}` })
     assert.equal(fetchStub.requests.length, 0)
   })
 }

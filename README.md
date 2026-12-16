@@ -64,7 +64,7 @@ Times exclude queueing. `research-options` returns the same times.
    [Kody secret page for `parallel-api-key`](https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai)
    and paste the key. The link limits the secret to `api.parallel.ai`.
 3. Tell Kody what the key is for and how Parallel expects it. On the key's
-   page under Secrets in Kody, set Provider to `parallel-api-key`, so that
+   page under Credentials in Kody, set Provider to `parallel-api-key`, so that
    the key fills this package's need, and set Inject to the header
    `x-api-key` with the format `{value}`. Without the provider, calls fail
    with `credential_unbound`; without the inject, Kody sends the key as a

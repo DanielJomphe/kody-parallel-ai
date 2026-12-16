@@ -1,5 +1,7 @@
 import { packageStorage } from 'kody:runtime'
 
+import { refusal } from './refusal.js'
+
 export const CEILING_MILLS = 1000
 
 export const SEARCH_MILLS = 5
@@ -61,7 +63,7 @@ export async function reserve({ kind, units, fallback = { kind, units }, pool })
     CEILING_MILLS,
     pool?.budgetMills ?? null,
   ])
-  if (!row) throw Object.assign(new Error('@danj/parallel/budget: daily budget reached'), { code: 'budget' })
+  if (!row) throw refusal('BudgetError', 'budget', '@danj/parallel/budget: daily budget reached')
   return { kind: row.kind, units: row.units }
 }
 

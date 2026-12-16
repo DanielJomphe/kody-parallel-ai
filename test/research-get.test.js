@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 
 import researchGet from '../src/research-get.js'
-import { API, INJECTED_KEY, json, stubFetch } from './helpers.js'
+import { API, INJECTED_KEY, INVALID_INPUT, json, stubFetch } from './helpers.js'
 
 let fetchStub
 afterEach(() => fetchStub?.restore())
@@ -188,7 +188,7 @@ const INVALID = [
 for (const [input, message] of INVALID) {
   test(`research-get rejects ${JSON.stringify(input)} without a request`, async () => {
     fetchStub = stubFetch()
-    await assert.rejects(researchGet(input), { message: `@danj/parallel/research-get: ${message}` })
+    await assert.rejects(researchGet(input), { ...INVALID_INPUT, message: `@danj/parallel/research-get: ${message}` })
     assert.equal(fetchStub.requests.length, 0)
   })
 }

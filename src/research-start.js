@@ -1,9 +1,10 @@
 import { defaulted, enum_, object, optional } from '@remix-run/data-schema'
 
 import { BUDGETS, DEADLINES, openKey, parallel } from './client.js'
-import { mills, strictInput, text } from './input.js'
+import { invalidInput, mills, strictInput, text } from './input.js'
 import { reserve } from './ledger.js'
 import { DEFAULT_PROCESSOR, PROCESSORS, TIERS } from './processors.js'
+import { refusal } from './refusal.js'
 
 const NAME = '@danj/parallel/research-start'
 
@@ -38,7 +39,9 @@ function charge(processor) {
  * Processors above `ultra` are refused before any request. The run's list
  * price is charged to today's budget before the request, and stays charged
  * whatever happens next. A run that does not fit throws an error with
- * `code: 'budget'` and sends nothing.
+ * `code: 'budget'` and sends nothing. After an error with
+ * `code: 'run_unconfirmed'`, a paid run may exist: do not start another
+ * until the user has checked.
  *
  * @param {{ input: string, processor?: 'lite'|'base'|'core'|'core2x'|'pro'|'ultra', output?: 'text'|'auto', description?: string, fallbackProcessor?: 'lite'|'base'|'core'|'core2x'|'pro'|'ultra', pool?: { key: string, budgetMills: number } }} input
  *   `input` is the research question. `processor` defaults to `pro` ($0.10).
@@ -57,7 +60,7 @@ function charge(processor) {
 export default async function researchStart(input) {
   const parsed = parseInput(input)
   if (parsed.description !== undefined && parsed.output !== 'text') {
-    throw new Error(`${NAME}: description: Accepted only with output 'text'`)
+    throw invalidInput(NAME, "description: Accepted only with output 'text'")
   }
   const key = await openKey()
   const { kind: processor } = await reserve({
@@ -84,7 +87,9 @@ export default async function researchStart(input) {
 function unconfirmed(error) {
   const refused = error?.status >= 400 && error.status < 500 && error.status !== 408
   if (refused) return error
-  return new Error(
+  return refusal(
+    'UnconfirmedRunError',
+    'run_unconfirmed',
     `${NAME}: Parallel did not confirm the run (${error?.message}). ` +
       'A paid run may have started anyway. Check https://platform.parallel.ai before you start another.',
     { cause: error },
