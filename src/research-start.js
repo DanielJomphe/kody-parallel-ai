@@ -59,12 +59,12 @@ export default async function researchStart(input) {
   if (parsed.description !== undefined && parsed.output !== 'text') {
     throw new Error(`${NAME}: description: Accepted only with output 'text'`)
   }
+  const client = await parallel(DEADLINES['research-start'])
   const { kind: processor } = await reserve({
     ...charge(parsed.processor),
     fallback: parsed.fallbackProcessor && charge(parsed.fallbackProcessor),
     pool: parsed.pool,
   })
-  const client = await parallel(DEADLINES['research-start'])
   let run
   try {
     run = await client.taskRun.create(

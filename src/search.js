@@ -29,8 +29,9 @@ const parseInput = strictInput('@danj/parallel/search', {
  */
 export default async function search(input) {
   const { queries, objective, mode, maxCharsTotal } = parseInput(input)
+  const client = await parallel(DEADLINES.search)
   await reserve({ kind: 'search', units: SEARCH_MILLS })
-  const response = await (await parallel(DEADLINES.search)).search(
+  const response = await client.search(
     { search_queries: queries, objective, mode, max_chars_total: maxCharsTotal },
     BUDGETS.search,
   )

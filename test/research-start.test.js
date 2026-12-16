@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 
 import { BUDGETS, DEADLINES } from '../src/client.js'
+import researchOptions from '../src/research-options.js'
 import researchStart from '../src/research-start.js'
 import { API, INJECTED_KEY, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
 
@@ -189,7 +190,7 @@ test('research-start throws a refusal from Parallel unchanged, since no run star
   assert.equal(fetchStub.requests.length, 1)
 })
 
-test('research-start throws a credential error unchanged and sends no request', async () => {
+test('research-start throws a credential error unchanged, counts nothing, and sends no request', async () => {
   fetchStub = stubFetch()
   const unbound = Object.assign(new Error('credential_unbound: parallel-api-key'), { code: 'credential_unbound' })
   globalThis.kodyCredentialError = unbound
@@ -199,4 +200,5 @@ test('research-start throws a credential error unchanged and sends no request', 
     delete globalThis.kodyCredentialError
   }
   assert.equal(fetchStub.requests.length, 0)
+  assert.equal((await researchOptions({})).spentMills, 0)
 })

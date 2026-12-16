@@ -44,8 +44,9 @@ export const DEADLINES = {
  * SDK's signal and the deadline itself, and the request underneath runs on
  * until its isolate ends it.
  *
- * Await it before any `try` that reports a failed request, so that a
- * credential error, such as an unbound need, throws as itself.
+ * Await it before the budget reservation and before any `try` that
+ * reports a failed request, so that a credential error, such as an
+ * unbound need, throws as itself and counts nothing.
  *
  * @param {number} deadlineMs
  * @returns {Promise<Parallel>}
