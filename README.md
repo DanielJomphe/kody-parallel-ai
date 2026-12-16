@@ -146,14 +146,18 @@ SQLite database from `node:sqlite` and load through `module.registerHooks`,
 so they need Node 22.15 or later. They
 make no network calls.
 
+`node scripts/mock-check.mjs` then runs the exports in Kody's local runtime,
+with a fake key and mock answers from Parallel. It needs Node 22.19 or later
+and downloads the Kody CLI. It sends nothing to Parallel.
+
 ## Publish and merge
 
 The package is publish-locked, so Kody refuses any push to `main`. A change
 goes live only after the owner merges its merge request on the Kody website.
 On the owner's word, run `scripts/push-main.sh` on `main`. On a clean export
 of the HEAD commit, it installs the dependencies with `npm ci`, runs
-`npm test` and Kody's `dev check`, pushes that commit to a `publish/` branch
-on Kody, and opens a merge request, or finds the one already open for that
+`npm test`, Kody's `dev check`, and `scripts/mock-check.mjs`, pushes that
+commit to a `publish/` branch on Kody, and opens a merge request, or finds the one already open for that
 commit.
 
 - A pass prints `merge_request=<link>` and then `status=pass`, last.

@@ -150,7 +150,8 @@ the website. The API cannot merge it (`owner_must_merge`).
 
 1. On the user's word, check out `main` with the change, then run
    `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
-   `npm ci`, `npm test`, and Kody's `dev check`. It then pushes that commit
+   `npm ci`, `npm test`, Kody's `dev check`, and `scripts/mock-check.mjs`,
+   which runs the exports in Kody's local runtime. It then pushes that commit
    to the branch `publish/<first 12 characters of the SHA>` on Kody, not to
    the `github` remote, and opens a merge request, or finds the one already
    open for that commit. On a pass, its last two stdout lines are
@@ -170,7 +171,8 @@ the website. The API cannot merge it (`owner_must_merge`).
    When a run on a newer commit opens a new request, tell the user to reject
    the older one.
 3. When the user says it is merged, check that `packageGet` shows the commit
-   as `serving_commit`, then run the live checks below.
+   as `serving_commit` and `status: 'ready'` for the need under
+   `credentials.needs`, then run the live checks below.
 
 Never push to Kody's `main`, and never run `kody package publish`. Propose
 each of your changes only through the script. It holds this package's id and
