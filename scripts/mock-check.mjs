@@ -1,13 +1,15 @@
-// Runs the exports in Kody's local runtime (`--target mock`), which `npm test` replaces with stubs:
+// Runs the budget and research exports in Kody's local runtime (`--target mock`), which `npm test` replaces with stubs:
 // `node scripts/mock-check.mjs`, after `npm ci`. It works on a temporary copy, sends nothing to Parallel and spends
 // nothing. One run cannot cover both halves (CLI 3.88.0): a package export gets real storage, but no key it may send;
 // a file outside the package gets a key it may send, but no storage.
 // - charge: test/mock/charge.js starts runs against real package storage and the real credential client.
 // - reply: test/mock/reply.js reads a finished run through the fake key and the answers in test/mock/mocks.ts.
 // It does not reproduce a package app's refusal of an AbortSignal ("AbortSignal serialization is not enabled.").
-// Ends status=pass, exit 0; status=fail, exit 1; status=blocked when a run gave no result, exit 3.
+// Ends status=pass, exit 0; status=fail, exit 1; status=blocked when the setup failed or a run gave no result, exit 3.
+// An interrupted run leaves its folder in the temp folder and one under mock-sessions in the CLI's cache.
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -43,7 +45,7 @@ const CHECKS = [
 ]
 
 const root = join(import.meta.dirname, '..')
-const work = mkdtempSync(join(tmpdir(), 'parallel-mock-check-'))
+const work = join(tmpdir(), `parallel-mock-check-${randomUUID()}`)
 const tree = join(work, 'tree')
 // The CLI opens only the fake keys in its session file, and has no command that adds one.
 const cache = process.env.KODY_CACHE_DIR || (process.platform === 'darwin' ? join(homedir(), 'Library/Caches/kody') : join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'kody'))
@@ -89,14 +91,24 @@ function run({ name, args, expected }) {
 	return 'fail'
 }
 
+let verdict = 'blocked'
+let reason = 'setup'
 try {
 	prepare()
 	const verdicts = CHECKS.map((check) => [check.name, run(check)])
-	const verdict = ['fail', 'blocked', 'pass'].find((v) => verdicts.some(([, got]) => got === v))
-	console.log(`status=${verdict}`)
-	if (verdict !== 'pass') console.log(`reason=${verdicts.filter(([, got]) => got === verdict).map(([name]) => name).join(', ')}`)
-	process.exitCode = { pass: 0, fail: 1, blocked: 3 }[verdict]
-} finally {
-	rmSync(work, { recursive: true, force: true })
-	rmSync(session, { recursive: true, force: true })
+	verdict = ['fail', 'blocked', 'pass'].find((v) => verdicts.some(([, got]) => got === v))
+	reason = verdicts.filter(([, got]) => got === verdict).map(([name]) => name).join(', ')
+} catch (error) {
+	console.error('mock-check:', error)
 }
+for (const folder of [work, session]) {
+	try {
+		rmSync(folder, { recursive: true, force: true })
+	} catch (error) {
+		// A failed cleanup only warns: it leaves the verdict as it was.
+		console.error(`mock-check: could not remove ${folder}:`, error)
+	}
+}
+console.log(`status=${verdict}`)
+if (verdict !== 'pass') console.log(`reason=${reason}`)
+process.exitCode = { pass: 0, fail: 1, blocked: 3 }[verdict]

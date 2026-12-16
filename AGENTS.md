@@ -151,10 +151,11 @@ the website. The API cannot merge it (`owner_must_merge`).
 1. On the user's word, check out `main` with the change, then run
    `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
    `npm ci`, `npm test`, Kody's `dev check`, and `scripts/mock-check.mjs`,
-   which runs the exports in Kody's local runtime. It then pushes that commit
-   to the branch `publish/<first 12 characters of the SHA>` on Kody, not to
-   the `github` remote, and opens a merge request, or finds the one already
-   open for that commit. On a pass, its last two stdout lines are
+   which runs the budget and research exports in Kody's local runtime. It
+   then pushes that commit to the branch
+   `publish/<first 12 characters of the SHA>` on Kody, not to the `github`
+   remote, and opens a merge request, or finds the one already open for that
+   commit. On a pass, its last two stdout lines are
    `merge_request=<link>` and `status=pass`. Any failure ends with
    `status=fail` and a `reason=` line naming the step, and prints no link.
    `reason=base` means Kody's `main` has a commit that local `main` lacks,
@@ -232,8 +233,8 @@ Local execute refuses a top-level `return`; keep the code inside
 `export default async function main()`.
 
 Expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
-`lite`, `refusals.processor` equal to the processor error below,
-`refusals.budget` equal to `budget`, and `counted` equal to 11, unless
+`lite`, `refusals.processor` equal to `invalid_input`, `refusals.budget`
+equal to `budget`, and `counted` equal to 11, unless
 another caller made a paid call at the same time. If the
 first call throws a budget error, today's budget is already spent: stop and
 tell the user. Then call `research-get({ runId })` in later local

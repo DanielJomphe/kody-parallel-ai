@@ -146,9 +146,10 @@ SQLite database from `node:sqlite` and load through `module.registerHooks`,
 so they need Node 22.15 or later. They
 make no network calls.
 
-`node scripts/mock-check.mjs` then runs the exports in Kody's local runtime,
-with a fake key and mock answers from Parallel. It needs Node 22.19 or later
-and downloads the Kody CLI. It sends nothing to Parallel.
+`node scripts/mock-check.mjs` then runs the budget and research exports in
+Kody's local runtime, with a fake key and mock answers from Parallel. It
+needs Node 22.19 or later and downloads the Kody CLI. It sends nothing to
+Parallel.
 
 ## Publish and merge
 
