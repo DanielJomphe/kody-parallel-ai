@@ -11,6 +11,13 @@ words in `docs/verification.md`.
 - Never ask the user for the Parallel API key in chat. To set or replace
   it, send this link and wait until the user says it is saved:
   `https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai`
+  A new key also needs its provider set to `parallel-api-key`, so that it
+  fills the package's declared need, and its inject set to the header
+  `x-api-key`, format `{value}`, as `README.md` "Set it up" says. With the
+  user's OK, set both with one `credentialUpdate` through the MCP `api`
+  tool: `{ credential_id, provider: 'parallel-api-key', inject: { kind:
+  'header', name: 'x-api-key', format: '{value}' } }`, with the id from
+  `secretList`. Kody refuses an inject change from `execute`.
 - Deep research costs up to $0.30 per run. Use `pro` (the default) or a
   cheaper processor unless the user asks for `ultra`. When the user asks
   for `ultra2x`, `ultra4x`, or `ultra8x`, say that the package caps research
@@ -276,6 +283,19 @@ Parallel's own message replaces any of them when Parallel sends one.
 - `The run needs an action this package cannot take. Check the run at https://platform.parallel.ai.`
 - `Parallel sent a run status this package does not know.`
 
+### Credential errors
+
+`search`, `extract`, `research-start`, and `research-get` first open the
+`parallel-api-key` credential. When Kody cannot open it, such as
+`credential_unbound` for a key with no provider or none at all, Kody's
+error throws as is, before the budget counts the call and before any
+request. Check the key's provider and inject (see "Rules"), or send the
+secret link above when there is no key.
+
+A credential error that Kody raises on the request itself, such as a host
+the key may not reach, comes after the budget counted the call, and
+`research-start` wraps it in the "may have started" error above.
+
 ### Parallel errors
 
 Any other failure throws the `parallel-web` SDK error. A reply error has a
@@ -285,19 +305,22 @@ Any other failure throws the `parallel-web` SDK error. A reply error has a
 
 | `status` | Meaning | What to do |
 | --- | --- | --- |
-| 401 | The key is missing or wrong | Send the secret link above |
+| 401 | The key is missing or wrong, or its inject is not the `x-api-key` header | Check the inject (see "Rules"), then send the secret link above |
 | 404 | `research-get` got an unknown `runId` | Check the run id |
 | 422 | Parallel refused the input | Read the message and fix the input |
 | 429 | Rate limit | Wait a minute, then try again |
 | 5xx | Parallel failed | Try `search`, `extract`, or `research-get` again later |
 
-No export retries. Each export call uses one deadline that covers its
+No export retries. Each export call first opens the credential, within
+10 seconds. After the budget counts the call, one deadline covers its
 requests and response-body reads: 25 seconds for `search`, `extract`, and
 `research-start`, 35 seconds for `research-get`. A call cut off by its
 deadline throws, except that `research-get` treats a 408 result as not ready
 yet. The error is a `TimeoutError`, a `Request timed out.` error, or a status
 error whose message says the operation was aborted, depending on when the
-deadline hit. For `research-start`, these errors are wrapped in the "may have
-started" error above, except status errors from 4xx responses other than 408,
-which are thrown unchanged. To retry `search`, `extract`, or `research-get`,
+deadline hit. A credential that does not open within its 10 seconds throws
+a `TimeoutError` before the budget counts the call; `research-start` does
+not wrap it. For `research-start`, errors from its request are wrapped in the "may have
+started" error above, except status errors from 4xx responses other than
+408, which are thrown unchanged. To retry `search`, `extract`, or `research-get`,
 call it again.

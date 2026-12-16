@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 
 import { BUDGETS, DEADLINES } from '../src/client.js'
+import researchOptions from '../src/research-options.js'
 import researchStart from '../src/research-start.js'
-import { API, KEY_PLACEHOLDER, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, json, networkFailure, stalledBody, stalledHeaders, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -39,7 +40,7 @@ for (const processor of ['lite', 'base', 'core', 'core2x', 'pro', 'ultra']) {
     const [request] = fetchStub.requests
     assert.equal(request.method, 'POST')
     assert.equal(request.url, `${API}/v1/tasks/runs`)
-    assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+    assert.equal(request.headers['x-api-key'], INJECTED_KEY)
     assert.equal(request.headers['x-stainless-timeout'], '20')
     assert.deepEqual(request.body, { input: QUESTION, processor, task_spec: TEXT_SPEC })
   })
@@ -187,4 +188,47 @@ test('research-start throws a refusal from Parallel unchanged, since no run star
     message: '422 {"error":{"message":"input too long"}}',
   })
   assert.equal(fetchStub.requests.length, 1)
+})
+
+test('research-start throws a credential error unchanged, counts nothing, and sends no request', async () => {
+  fetchStub = stubFetch()
+  const unbound = Object.assign(new Error('credential_unbound: parallel-api-key'), { code: 'credential_unbound' })
+  globalThis.kodyCredentialError = unbound
+  try {
+    await assert.rejects(researchStart({ input: QUESTION }), unbound)
+  } finally {
+    delete globalThis.kodyCredentialError
+  }
+  assert.equal(fetchStub.requests.length, 0)
+  assert.equal((await researchOptions({})).spentMills, 0)
+})
+
+test('research-start stops a credential that never opens at its deadline, counts nothing, and sends no request', async () => {
+  const saved = DEADLINES.key
+  DEADLINES.key = 50
+  globalThis.kodyCredentialStall = true
+  try {
+    fetchStub = stubFetch()
+    await assert.rejects(researchStart({ input: QUESTION }), { name: 'TimeoutError' })
+    assert.equal(fetchStub.requests.length, 0)
+    assert.equal((await researchOptions({})).spentMills, 0)
+  } finally {
+    DEADLINES.key = saved
+    delete globalThis.kodyCredentialStall
+  }
+})
+
+test('research-start starts its deadline after a slow budget reservation', async () => {
+  storage.restore()
+  storage = stubStorage({ delayMs: 100 })
+  const saved = DEADLINES['research-start']
+  DEADLINES['research-start'] = 50
+  try {
+    fetchStub = stubFetch(queued('pro'))
+    const run = await researchStart({ input: QUESTION })
+    assert.equal(run.runId, 'trun_1')
+    assert.equal(fetchStub.requests.length, 1)
+  } finally {
+    DEADLINES['research-start'] = saved
+  }
 })

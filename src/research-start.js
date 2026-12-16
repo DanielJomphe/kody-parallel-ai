@@ -1,6 +1,6 @@
 import { defaulted, enum_, object, optional } from '@remix-run/data-schema'
 
-import { BUDGETS, DEADLINES, parallel } from './client.js'
+import { BUDGETS, DEADLINES, openKey, parallel } from './client.js'
 import { mills, strictInput, text } from './input.js'
 import { reserve } from './ledger.js'
 import { DEFAULT_PROCESSOR, PROCESSORS, TIERS } from './processors.js'
@@ -59,6 +59,7 @@ export default async function researchStart(input) {
   if (parsed.description !== undefined && parsed.output !== 'text') {
     throw new Error(`${NAME}: description: Accepted only with output 'text'`)
   }
+  const key = await openKey()
   const { kind: processor } = await reserve({
     ...charge(parsed.processor),
     fallback: parsed.fallbackProcessor && charge(parsed.fallbackProcessor),
@@ -66,7 +67,7 @@ export default async function researchStart(input) {
   })
   let run
   try {
-    run = await parallel(DEADLINES['research-start']).taskRun.create(
+    run = await parallel(key, DEADLINES['research-start']).taskRun.create(
       { input: parsed.input, processor, task_spec: TASK_SPECS[parsed.output](parsed.description) },
       BUDGETS.create,
     )

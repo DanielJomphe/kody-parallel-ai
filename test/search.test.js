@@ -3,7 +3,8 @@ import { afterEach, beforeEach, test } from 'node:test'
 
 import { DEADLINES } from '../src/client.js'
 import search from '../src/search.js'
-import { API, KEY_PLACEHOLDER, json, stalledBody, stubFetch, stubStorage } from './helpers.js'
+import researchOptions from '../src/research-options.js'
+import { API, INJECTED_KEY, json, stalledBody, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -59,7 +60,7 @@ test('search sends every option under its wire name and projects the results', a
   const [request] = fetchStub.requests
   assert.equal(request.method, 'POST')
   assert.equal(request.url, `${API}/v1/search`)
-  assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+  assert.equal(request.headers['x-api-key'], INJECTED_KEY)
   assert.equal(request.headers['x-stainless-timeout'], '20')
   assert.deepEqual(request.body, {
     search_queries: ['parallel pricing', 'parallel search cost'],
@@ -125,4 +126,17 @@ test('search aborts a response body that stalls past its deadline', async () => 
   } finally {
     DEADLINES.search = saved
   }
+})
+
+test('search throws a credential error unchanged, counts nothing, and sends no request', async () => {
+  fetchStub = stubFetch()
+  const unbound = Object.assign(new Error('credential_unbound: parallel-api-key'), { code: 'credential_unbound' })
+  globalThis.kodyCredentialError = unbound
+  try {
+    await assert.rejects(search({ queries: ['a'] }), unbound)
+  } finally {
+    delete globalThis.kodyCredentialError
+  }
+  assert.equal(fetchStub.requests.length, 0)
+  assert.equal((await researchOptions({})).spentMills, 0)
 })

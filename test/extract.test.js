@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 
 import extract from '../src/extract.js'
-import { API, KEY_PLACEHOLDER, json, stubFetch, stubStorage } from './helpers.js'
+import researchOptions from '../src/research-options.js'
+import { API, INJECTED_KEY, json, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -71,7 +72,7 @@ test('extract sends every option under its wire name and projects results and pe
   const [request] = fetchStub.requests
   assert.equal(request.method, 'POST')
   assert.equal(request.url, `${API}/v1/extract`)
-  assert.equal(request.headers['x-api-key'], KEY_PLACEHOLDER)
+  assert.equal(request.headers['x-api-key'], INJECTED_KEY)
   assert.equal(request.headers['x-stainless-timeout'], '20')
   assert.deepEqual(request.body, {
     urls: ['https://docs.parallel.ai/home', 'https://example.com/missing', 'https://example.invalid/'],
@@ -139,4 +140,17 @@ test('extract throws a client error from Parallel without retrying it', async ()
   fetchStub = stubFetch(json(401, { error: { message: 'invalid api key' } }))
   await assert.rejects(extract({ urls: ['https://example.com/'] }), { status: 401 })
   assert.equal(fetchStub.requests.length, 1)
+})
+
+test('extract throws a credential error unchanged, counts nothing, and sends no request', async () => {
+  fetchStub = stubFetch()
+  const unbound = Object.assign(new Error('credential_unbound: parallel-api-key'), { code: 'credential_unbound' })
+  globalThis.kodyCredentialError = unbound
+  try {
+    await assert.rejects(extract({ urls: ['https://example.com/'] }), unbound)
+  } finally {
+    delete globalThis.kodyCredentialError
+  }
+  assert.equal(fetchStub.requests.length, 0)
+  assert.equal((await researchOptions({})).spentMills, 0)
 })

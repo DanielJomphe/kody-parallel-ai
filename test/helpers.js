@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 
 export const API = 'https://api.parallel.ai'
-export const KEY_PLACEHOLDER = '{{secret:parallel-api-key}}'
+export const INJECTED_KEY = 'injected:parallel-api-key'
 
 /**
  * Replace `globalThis.fetch` with a stub that answers from a queue and
@@ -54,10 +54,11 @@ export function networkFailure() {
   throw new TypeError('fetch failed')
 }
 
-export function stubStorage({ fail } = {}) {
+export function stubStorage({ fail, delayMs } = {}) {
   const db = new DatabaseSync(':memory:')
   globalThis.kodyStorage = {
     async sql(query, params = []) {
+      if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs))
       if (fail) throw fail
       return { rows: db.prepare(query).all(...params) }
     },
