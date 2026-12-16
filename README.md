@@ -82,13 +82,16 @@ therefore on what calls could cost, which can be more than Parallel bills.
 
 The budget is $0.50 a day until you change it. It can never pass the ceiling
 of $1.00, which only a new version of the package can change. To change the
-budget, ask your agent to run this from Kody `execute`, with your amount in
-tenths of a cent (500 is $0.50):
+budget, ask your agent to run this with Kody local execute
+(`npx -y @kodycodes/cli@latest execute --local`), with your amount in tenths
+of a cent (500 is $0.50):
 
 ```js
 import budgetSet from 'kody:@danj/parallel/budget-set'
 
-return await budgetSet({ budgetMills: 500 })
+export default async function main() {
+  return await budgetSet({ budgetMills: 500 })
+}
 ```
 
 It returns the budget now in effect. A value above 1000 sets the budget to
@@ -97,7 +100,9 @@ It returns the budget now in effect. A value above 1000 sets the budget to
 ```js
 import researchOptions from 'kody:@danj/parallel/research-options'
 
-return await researchOptions({})
+export default async function main() {
+  return await researchOptions({})
+}
 ```
 
 A program that starts research on its own, such as a mail handler, can also

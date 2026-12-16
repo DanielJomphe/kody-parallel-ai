@@ -129,8 +129,10 @@ the run.
 | `action_required` | `false` | Stop. Report `error`. The user must act at `https://platform.parallel.ai` |
 | any other status | `false` | Stop. Report `error` |
 
-Do not loop on `research-get` inside one `execute` run. Each call is short,
-and a loop of waits can exceed the run's time limit.
+Do not loop on `research-get` with waits inside a hosted Kody run, such as a
+package handler or a job: the run's time limit can cut the loop off. Each
+call is short, so an agent polls with one local execute run per call, as in
+"Live checks" below.
 
 ## Publishing
 
@@ -168,10 +170,19 @@ Kody remote.
 
 ## Live checks
 
-Run these from `execute`, in order. Parallel bills about $0.007 in total,
-and they count 11 mills against the budget. The only research run is one
-`lite` run. Their deadlines add up to 75 seconds, so if one execute run times
-out, run each call in its own `execute`.
+Run these with local execute, not the hosted `execute` tool, which Kody
+meters. Save the module below as `live-check.js` in a folder outside this
+checkout, so that its imports load the published package rather than the
+working tree, and run it from there:
+
+```sh
+npx -y @kodycodes/cli@latest execute --local --file live-check.js
+```
+
+Parallel bills about $0.007 in total, and the checks count 11 mills against
+the budget. The only research run is one `lite` run. Local execute has no
+run cap; each call keeps its own deadline, and the run took 19 s on
+2026-12-16.
 
 ```js
 import search from 'kody:@danj/parallel/search'
@@ -179,39 +190,44 @@ import extract from 'kody:@danj/parallel/extract'
 import researchStart from 'kody:@danj/parallel/research-start'
 import researchOptions from 'kody:@danj/parallel/research-options'
 
-const before = await researchOptions({})
-const refusals = {}
-for (const [name, call] of [
-  ['processor', { input: 'test', processor: 'ultra2x' }],
-  ['budget', { input: 'test', processor: 'lite', pool: { key: 'live-check', budgetMills: 0 } }],
-]) {
-  try {
-    await researchStart(call)
-  } catch (error) {
-    refusals[name] = error.code ?? error.message
+export default async function main() {
+  const before = await researchOptions({})
+  const refusals = {}
+  for (const [name, call] of [
+    ['processor', { input: 'test', processor: 'ultra2x' }],
+    ['budget', { input: 'test', processor: 'lite', pool: { key: 'live-check', budgetMills: 0 } }],
+  ]) {
+    try {
+      await researchStart(call)
+    } catch (error) {
+      refusals[name] = error.code ?? error.message
+    }
+  }
+  const found = await search({ queries: ['parallel web search api'] })
+  const read = await extract({ urls: ['https://docs.parallel.ai/getting-started/pricing'] })
+  const run = await researchStart({ input: 'What is Parallel Web Systems?', processor: 'lite' })
+  const after = await researchOptions({})
+  return {
+    results: found.results.length,
+    read: read.results.length,
+    runId: run.runId,
+    processor: run.processor,
+    refusals,
+    counted: after.spentMills - before.spentMills,
   }
 }
-const found = await search({ queries: ['parallel web search api'] })
-const read = await extract({ urls: ['https://docs.parallel.ai/getting-started/pricing'] })
-const run = await researchStart({ input: 'What is Parallel Web Systems?', processor: 'lite' })
-const after = await researchOptions({})
-return {
-  results: found.results.length,
-  read: read.results.length,
-  runId: run.runId,
-  processor: run.processor,
-  refusals,
-  counted: after.spentMills - before.spentMills,
-}
 ```
+
+Local execute refuses a top-level `return`; keep the code inside
+`export default async function main()`.
 
 Expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
 `lite`, `refusals.processor` equal to the processor error below,
 `refusals.budget` equal to `budget`, and `counted` equal to 11, unless
 another caller made a paid call at the same time. If the
 first call throws a budget error, today's budget is already spent: stop and
-tell the user. Then call `research-get({ runId })` in later
-`execute` runs, about 30 seconds apart, until `done` is true. Expect
+tell the user. Then call `research-get({ runId })` in later local
+execute runs, about 30 seconds apart, until `done` is true. Expect
 `output.type` to be `text` and `output.basis` to list citations.
 
 ## Errors
