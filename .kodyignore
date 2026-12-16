@@ -1,0 +1,2 @@
+# Files for scripts/mock-check.mjs. They are not part of the package, and test/mock/charge.js saves a fake key.
+test/mock/

@@ -3,6 +3,9 @@ import { DatabaseSync } from 'node:sqlite'
 export const API = 'https://api.parallel.ai'
 export const INJECTED_KEY = 'injected:parallel-api-key'
 
+/** What every refused input carries besides its message. */
+export const INVALID_INPUT = { name: 'InputError', code: 'invalid_input' }
+
 /**
  * Replace `globalThis.fetch` with a stub that answers from a queue and
  * records each request. An empty queue fails the request loudly. Like

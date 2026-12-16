@@ -22,8 +22,9 @@ words in `docs/verification.md`.
   cheaper processor unless the user asks for `ultra`. When the user asks
   for `ultra2x`, `ultra4x`, or `ultra8x`, say that the package caps research
   at `ultra`. Do not call `api.parallel.ai` yourself to get around the cap.
-- Never retry `research-start` after an error that says "A paid run may
-  have started anyway". Tell the user, and let them check their runs.
+- Never retry `research-start` after an error with
+  `code: 'run_unconfirmed'`, which says "A paid run may have started
+  anyway". Tell the user, and let them check their runs.
 - An error with `code: 'budget'` means today's budget is spent. Tell the
   user. Do not retry until the next day in Toronto time, and do not raise
   the budget unless the user asks.
@@ -149,10 +150,12 @@ the website. The API cannot merge it (`owner_must_merge`).
 
 1. On the user's word, check out `main` with the change, then run
    `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
-   `npm ci`, `npm test`, and Kody's `dev check`. It then pushes that commit
-   to the branch `publish/<first 12 characters of the SHA>` on Kody, not to
-   the `github` remote, and opens a merge request, or finds the one already
-   open for that commit. On a pass, its last two stdout lines are
+   `npm ci`, `npm test`, Kody's `dev check`, and `scripts/mock-check.mjs`,
+   which runs the budget and research exports in Kody's local runtime. It
+   then pushes that commit to the branch
+   `publish/<first 12 characters of the SHA>` on Kody, not to the `github`
+   remote, and opens a merge request, or finds the one already open for that
+   commit. On a pass, its last two stdout lines are
    `merge_request=<link>` and `status=pass`. Any failure ends with
    `status=fail` and a `reason=` line naming the step, and prints no link.
    `reason=base` means Kody's `main` has a commit that local `main` lacks,
@@ -169,7 +172,8 @@ the website. The API cannot merge it (`owner_must_merge`).
    When a run on a newer commit opens a new request, tell the user to reject
    the older one.
 3. When the user says it is merged, check that `packageGet` shows the commit
-   as `serving_commit`, then run the live checks below.
+   as `serving_commit` and `status: 'ready'` for the need under
+   `credentials.needs`, then run the live checks below.
 
 Never push to Kody's `main`, and never run `kody package publish`. Propose
 each of your changes only through the script. It holds this package's id and
@@ -229,8 +233,8 @@ Local execute refuses a top-level `return`; keep the code inside
 `export default async function main()`.
 
 Expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
-`lite`, `refusals.processor` equal to the processor error below,
-`refusals.budget` equal to `budget`, and `counted` equal to 11, unless
+`lite`, `refusals.processor` equal to `invalid_input`, `refusals.budget`
+equal to `budget`, and `counted` equal to 11, unless
 another caller made a paid call at the same time. If the
 first call throws a budget error, today's budget is already spent: stop and
 tell the user. Then call `research-get({ runId })` in later local
@@ -238,6 +242,15 @@ execute runs, about 30 seconds apart, until `done` is true. Expect
 `output.type` to be `text` and `output.basis` to list citations.
 
 ## Errors
+
+Each refusal this package makes itself has a stable `name` and `code`. Branch
+on the `code`, not on the message:
+
+| `code` | `name` | Thrown by |
+| --- | --- | --- |
+| `invalid_input` | `InputError` | Every export, before any request. See "Input errors" |
+| `budget` | `BudgetError` | `search`, `extract`, `research-start`, before any request. See "Budget" |
+| `run_unconfirmed` | `UnconfirmedRunError` | `research-start`, after its request. See "research-start" |
 
 ### Input errors
 
@@ -269,9 +282,10 @@ problem names the key, or the list index, such as `queries.1`:
 
 `@danj/parallel/research-start: Parallel did not confirm the run (<cause>). A paid run may have started anyway. Check https://platform.parallel.ai before you start another.`
 
-The request timed out, the connection failed, or Parallel answered 408 or
-5xx. The package does not retry it, and the run stays counted against the
-budget. Do not start another run until the user has checked.
+With `error.code === 'run_unconfirmed'`. The request timed out, the
+connection failed, or Parallel answered 408 or 5xx. The package does not
+retry it, and the run stays counted against the budget. Do not start another
+run until the user has checked.
 
 ### research-get
 
@@ -289,8 +303,11 @@ Parallel's own message replaces any of them when Parallel sends one.
 `parallel-api-key` credential. When Kody cannot open it, such as
 `credential_unbound` for a key with no provider or none at all, Kody's
 error throws as is, before the budget counts the call and before any
-request. Check the key's provider and inject (see "Rules"), or send the
-secret link above when there is no key.
+request. First read `credentials.needs` in `packageGet` for the package that
+runs: this one, or the one that imports it, whose list includes this need with
+`from: '@danj/parallel'`. Expect `status: 'ready'`; otherwise `nearMisses`
+names the keys that almost fit. Then check the key's provider and inject (see
+"Rules"), or send the secret link above when there is no key.
 
 A credential error that Kody raises on the request itself, such as a host
 the key may not reach, comes after the budget counted the call, and

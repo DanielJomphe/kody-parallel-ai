@@ -1,5 +1,7 @@
 import { array, number, object, parseSafe, string } from '@remix-run/data-schema'
 
+import { refusal } from './refusal.js'
+
 export const text = () => string().refine((s) => s.trim() !== '', 'Expected a non-empty string')
 
 export const texts = () => array(text()).refine((a) => a.length > 0, 'Expected at least one item')
@@ -32,6 +34,11 @@ export function strictInput(exportName, shape, nestedKeys = {}) {
     const problems = result.issues.map(({ path = [], message }) =>
       path.length ? `${path.join('.')}: ${message}` : message,
     )
-    throw new Error(`${exportName}: ${problems.join('; ')}`)
+    throw invalidInput(exportName, problems.join('; '))
   }
+}
+
+/** The refusal of an input that an export does not accept. */
+export function invalidInput(exportName, problem) {
+  return refusal('InputError', 'invalid_input', `${exportName}: ${problem}`)
 }

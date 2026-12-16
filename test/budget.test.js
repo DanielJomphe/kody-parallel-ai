@@ -7,7 +7,7 @@ import { torontoDay } from '../src/ledger.js'
 import researchOptions from '../src/research-options.js'
 import researchStart from '../src/research-start.js'
 import search from '../src/search.js'
-import { json, stubFetch, stubStorage } from './helpers.js'
+import { INVALID_INPUT, json, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 const QUESTION = 'What is Parallel Web Systems?'
-const BUDGET_ERROR = { code: 'budget', message: '@danj/parallel/budget: daily budget reached' }
+const BUDGET_ERROR = { name: 'BudgetError', code: 'budget', message: '@danj/parallel/budget: daily budget reached' }
 
 function queued(processor) {
   return json(200, { run_id: 'trun_1', status: 'queued', is_active: true, processor })
@@ -248,7 +248,7 @@ const BUDGET_SET_INVALID = [
 
 for (const [input, message] of BUDGET_SET_INVALID) {
   test(`budget-set rejects ${JSON.stringify(input)} and keeps the budget`, async () => {
-    await assert.rejects(budgetSet(input), { message: `@danj/parallel/budget-set: ${message}` })
+    await assert.rejects(budgetSet(input), { ...INVALID_INPUT, message: `@danj/parallel/budget-set: ${message}` })
     assert.equal((await researchOptions({})).budgetMills, 500)
   })
 }

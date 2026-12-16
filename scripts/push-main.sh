@@ -36,6 +36,7 @@ check install npm ci --ignore-scripts --no-audit --no-fund
 check tests npm test
 check typecheck npm run --if-present typecheck
 check dev-check $KODY dev check --target mock
+check mock-check node scripts/mock-check.mjs
 branch="publish/$(printf %.12s "$commit")"
 git push -q "$REMOTE" "$commit:refs/heads/$branch" || fail push
 subject=$(git log -1 --format=%s "$commit")

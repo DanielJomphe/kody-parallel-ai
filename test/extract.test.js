@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 
 import extract from '../src/extract.js'
 import researchOptions from '../src/research-options.js'
-import { API, INJECTED_KEY, json, stubFetch, stubStorage } from './helpers.js'
+import { API, INJECTED_KEY, INVALID_INPUT, json, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -131,7 +131,7 @@ const INVALID = [
 for (const [input, message] of INVALID) {
   test(`extract rejects ${JSON.stringify(input)?.slice(0, 80)} without a request`, async () => {
     fetchStub = stubFetch()
-    await assert.rejects(extract(input), { message: `@danj/parallel/extract: ${message}` })
+    await assert.rejects(extract(input), { ...INVALID_INPUT, message: `@danj/parallel/extract: ${message}` })
     assert.equal(fetchStub.requests.length, 0)
   })
 }
