@@ -187,7 +187,7 @@ checkout, so that its imports load the published package rather than the
 working tree, and run it from there:
 
 ```sh
-npx -y @kodycodes/cli@latest execute --local --file live-check.js
+npx -y @kodycodes/cli@latest execute --file live-check.js
 ```
 
 Parallel bills about $0.007 in total, and the checks count 11 mills against

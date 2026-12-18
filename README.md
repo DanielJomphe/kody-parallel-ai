@@ -92,7 +92,7 @@ therefore on what calls could cost, which can be more than Parallel bills.
 The budget is $0.50 a day until you change it. It can never pass the ceiling
 of $1.00, which only a new version of the package can change. To change the
 budget, ask your agent to run this with Kody local execute
-(`npx -y @kodycodes/cli@latest execute --local`), with your amount in tenths
+(`npx -y @kodycodes/cli@latest execute`), with your amount in tenths
 of a cent (500 is $0.50):
 
 ```js
