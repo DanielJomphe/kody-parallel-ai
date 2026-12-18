@@ -5,7 +5,8 @@
 Let your agents search the web, read web pages, and run deep research with
 [Parallel](https://parallel.ai), without ever holding your Parallel API key.
 The key lives in Kody as the secret `parallel-api-key`. Kody adds it to each
-request to `api.parallel.ai`.
+request to `api.parallel.ai`. Kody fills no secret into the text you send: a
+question that quotes Kody's secret syntax reaches Parallel as written.
 
 It calls Parallel through
 [`parallel-web`](https://www.npmjs.com/package/parallel-web), Parallel's

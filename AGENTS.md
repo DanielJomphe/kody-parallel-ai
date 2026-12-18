@@ -305,9 +305,11 @@ Parallel's own message replaces any of them when Parallel sends one.
 error throws as is, before the budget counts the call and before any
 request. First read `credentials.needs` in `packageGet` for the package that
 runs: this one, or the one that imports it, whose list includes this need with
-`from: '@danj/parallel'`. Expect `status: 'ready'`; otherwise `nearMisses`
-names the keys that almost fit. Then check the key's provider and inject (see
-"Rules"), or send the secret link above when there is no key.
+`from: '@danj/parallel'`. Expect `status: 'ready'`. `status: 'expired'`
+means the stored key must be replaced: send the secret link above, and do
+not remap the need. Otherwise, for an unbound need, `nearMisses` says why
+each same-named key did not match. Then check the key's provider and inject
+(see "Rules"), or send the secret link above when there is no key.
 
 A credential error that Kody raises on the request itself, such as a host
 the key may not reach, comes after the budget counted the call, and

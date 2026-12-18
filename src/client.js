@@ -56,6 +56,9 @@ export function openKey() {
  * refuses one ("AbortSignal serialization is not enabled."). The wrapper
  * honors the SDK's signal and the deadline itself, and the request
  * underneath runs on until its isolate ends it.
+ * Each request also asks Kody to leave its URL and body as written: they
+ * carry the caller's text, and without it Kody fills any `{{secret:…}}`
+ * the text quotes, or refuses the request when no such secret exists.
  *
  * @param {{ fetch: typeof fetch }} key
  * @param {number} deadlineMs
@@ -68,7 +71,9 @@ export function parallel(key, deadlineMs) {
     maxRetries: 0,
     fetch: async (url, { signal, ...init } = {}) => {
       const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
-      const response = await untilAbort(key.fetch(url, init), stop)
+      const headers = new Headers(init.headers)
+      headers.set('x-kody-secret-resolution', 'headers-only')
+      const response = await untilAbort(key.fetch(url, { ...init, headers }), stop)
       if (response.body === null) return response
       const body = response.body.pipeThrough(new TransformStream(), { signal: stop })
       return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
