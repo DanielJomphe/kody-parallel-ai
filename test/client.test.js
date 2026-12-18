@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import extract from '../src/extract.js'
 import researchStart from '../src/research-start.js'
 import search from '../src/search.js'
-import { json, stubFetch, stubStorage } from './helpers.js'
+import { INJECTED_KEY, json, stubFetch, stubStorage } from './helpers.js'
 
 let fetchStub
 let storage
@@ -55,10 +55,15 @@ test('caller text that quotes secret syntax reaches Parallel as written', async 
     json(200, { run_id: 'trun_1', status: 'queued', is_active: true, processor: 'lite', created_at: null, modified_at: null }),
   )
   await search({ queries: [quote], objective: quote })
-  await extract({ urls: ['https://example.com/'], objective: quote })
+  const url = 'https://example.com/{{secret:parallel-api-key}}'
+  await extract({ urls: [url], objective: quote })
   await researchStart({ input: quote, processor: 'lite', description: quote })
+  for (const { headers } of fetchStub.requests) {
+    assert.equal(headers['x-api-key'], INJECTED_KEY)
+    assert.equal(headers['x-kody-secret-resolution'], undefined)
+  }
   const [searched, extracted, started] = fetchStub.requests.map((request) => request.body)
   assert.deepEqual([searched.search_queries, searched.objective], [[quote], quote])
-  assert.equal(extracted.objective, quote)
+  assert.deepEqual([extracted.urls, extracted.objective], [[url], quote])
   assert.deepEqual([started.input, started.task_spec.output_schema.description], [quote, quote])
 })
