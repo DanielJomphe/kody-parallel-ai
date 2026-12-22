@@ -56,9 +56,12 @@ export function openKey() {
  * refuses one ("AbortSignal serialization is not enabled."). The wrapper
  * honors the SDK's signal and the deadline itself, and the request
  * underneath runs on until its isolate ends it.
- * Each request also asks Kody to leave its URL and body as written: they
- * carry the caller's text, and without it Kody fills any `{{secret:…}}`
- * the text quotes, or refuses the request when no such secret exists.
+ * Each request also asks Kody to leave its URL and body as written, because
+ * they carry the caller's text. Without that, Kody reads each `{{secret:…}}`
+ * the text quotes. It fills one that matches a credential where that
+ * credential's placement allows, and refuses the request elsewhere. One that
+ * matches none, or that the package does not declare, is refused in a URL and
+ * sent as written in a body, unless it is unclosed or over 4096 bytes.
  *
  * @param {{ fetch: typeof fetch }} key
  * @param {number} deadlineMs
