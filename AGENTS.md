@@ -165,11 +165,11 @@ npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":
 - It returns the last `research-get` result: act on it as steps 4 and 5 say.
   A result that still has `retryAfterSeconds` means that the 30 minutes ran
   out.
-- Your shell can have a shorter limit than the run. Start the command in the
-  background unless the processor's longest time fits that limit.
-- If the command stops early or throws, such as on a rate limit or a
-  timeout, run it again with the same `runId`. A status check is free and
-  starts nothing new. If it throws again, see "Parallel errors" below.
+- Start the command in the background: it can outlast your shell's limit.
+- If the command stops early or throws, such as on a timeout, wait a minute,
+  then run it again with the same `runId`. A status check is free and starts
+  nothing new. If it throws again, see "Errors" below. Count the 30 minutes
+  of step 5 from the first run, not from the rerun.
 
 Never loop like this inside a hosted Kody run, such as the hosted `execute`
 tool, a package handler, or a job: the run's time limit can cut the loop off.
