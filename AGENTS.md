@@ -10,14 +10,14 @@ words in `docs/verification.md`.
 
 - Never ask the user for the Parallel API key in chat. To set or replace
   it, send this link and wait until the user says it is saved:
-  `https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai`
-  A new key also needs its provider set to `parallel-api-key`, so that it
-  fills the package's declared need, and its inject set to the header
-  `x-api-key`, format `{value}`, as `README.md` "Set it up" says. With the
-  user's OK, set both with one `credentialUpdate` through the MCP `api`
-  tool: `{ credential_id, provider: 'parallel-api-key', inject: { kind:
-  'header', name: 'x-api-key', format: '{value}' } }`, with the id from
-  `secretList`. Kody refuses an inject change from `execute`.
+  `https://kody.codes/connect/credential?kind=secret&kindMode=required&name=parallel-api-key&provider=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai`
+  The link sets the key's provider to `parallel-api-key`, so that the key
+  fills the package's declared need. A new key also needs its inject set to
+  the header `x-api-key`, format `{value}`, as `README.md` "Set it up" says;
+  no link can set it. With the user's OK, set it with `credentialUpdate`
+  through the MCP `api` tool: `{ credential_id, inject: { kind: 'header',
+  name: 'x-api-key', format: '{value}' } }`, with the id from `secretList`.
+  Kody refuses an inject change from `execute`.
 - Deep research costs up to $0.30 per run. Use `pro` (the default) or a
   cheaper processor unless the user asks for `ultra`. When the user asks
   for `ultra2x`, `ultra4x`, or `ultra8x`, say that the package caps research
@@ -111,6 +111,9 @@ A run takes from 5 seconds (`lite`) to 25 minutes (`ultra`). One
 `research-get` call makes one status check and returns. It never waits for
 the run.
 
+With a shell, do steps 2 to 5 in one command: see "Poll in one local run"
+below.
+
 1. Call `research-start({ input })`. Keep `runId`.
 2. Wait about 30 seconds. Use the `retryAfterSeconds` value when it is
    present.
@@ -137,10 +140,40 @@ the run.
 | `action_required` | `false` | Stop. Report `error`. The user must act at `https://platform.parallel.ai` |
 | any other status | `false` | Stop. Report `error` |
 
-Do not loop on `research-get` with waits inside a hosted Kody run, such as a
-package handler or a job: the run's time limit can cut the loop off. Each
-call is short, so an agent polls with one local execute run per call, as in
-"Live checks" below.
+### Poll in one local run
+
+Local execute has no run cap, so one run can wait for the report. Save this
+module as `research-poll.js` in a folder outside this checkout:
+
+```js
+import researchGet from 'kody:@danj/parallel/research-get'
+
+export default async function main({ runId }) {
+  const deadline = Date.now() + 30 * 60_000
+  while (true) {
+    const run = await researchGet({ runId })
+    if (!run.retryAfterSeconds || Date.now() >= deadline) return run
+    await new Promise((resolve) => setTimeout(resolve, run.retryAfterSeconds * 1000))
+  }
+}
+```
+
+```sh
+npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":"trun_..."}'
+```
+
+- It returns the last `research-get` result: act on it as steps 4 and 5 say.
+  A result that still has `retryAfterSeconds` means that the 30 minutes ran
+  out.
+- Your shell can have a shorter limit than the run. Start the command in the
+  background unless the processor's longest time fits that limit.
+- If the command stops early or throws, such as on a rate limit or a
+  timeout, run it again with the same `runId`. A status check is free and
+  starts nothing new. If it throws again, see "Parallel errors" below.
+
+Never loop like this inside a hosted Kody run, such as the hosted `execute`
+tool, a package handler, or a job: the run's time limit can cut the loop off.
+Without a shell, make one `research-get` call per hosted run.
 
 ## Publishing
 
@@ -237,9 +270,9 @@ Expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
 equal to `budget`, and `counted` equal to 11, unless
 another caller made a paid call at the same time. If the
 first call throws a budget error, today's budget is already spent: stop and
-tell the user. Then call `research-get({ runId })` in later local
-execute runs, about 30 seconds apart, until `done` is true. Expect
-`output.type` to be `text` and `output.basis` to list citations.
+tell the user. Then run `research-poll.js` from "Poll in one local run" above
+with that `runId`. Expect `done` to be true, `output.type` to be `text`, and
+`output.basis` to list citations.
 
 ## Errors
 
@@ -309,7 +342,9 @@ runs: this one, or the one that imports it, whose list includes this need with
 means the stored key must be replaced: send the secret link above, and do
 not remap the need. Otherwise, for an unbound need, `nearMisses` says why
 each same-named key did not match. Then check the key's provider and inject
-(see "Rules"), or send the secret link above when there is no key.
+(see "Rules"); on a key saved without the provider, `credentialUpdate` also
+sets `provider: 'parallel-api-key'`. When there is no key, send the secret
+link above.
 
 A credential error that Kody raises on the request itself, such as a host
 the key may not reach, comes after the budget counted the call, and

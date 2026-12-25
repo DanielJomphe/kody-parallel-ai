@@ -61,17 +61,17 @@ Times exclude queueing. `research-options` returns the same times.
 ## Set it up
 
 1. Create an API key at [platform.parallel.ai](https://platform.parallel.ai).
-2. Open the
-   [Kody secret page for `parallel-api-key`](https://kody.codes/connect/secret-set?name=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai)
-   and paste the key. The link limits the secret to `api.parallel.ai`.
-3. Tell Kody what the key is for and how Parallel expects it. On the key's
-   page under Credentials in Kody, set Provider to `parallel-api-key`, so that
-   the key fills this package's need, and set Inject to the header
-   `x-api-key` with the format `{value}`. Without the provider, calls fail
-   with `credential_unbound`; without the inject, Kody sends the key as a
-   Bearer header and Parallel answers 401. Or ask your agent to set both
-   with Kody's `credentialUpdate` operation, through the MCP `api` tool;
-   Kody refuses an inject change from `execute`.
+2. Open
+   [Kody's Credentials form for `parallel-api-key`](https://kody.codes/connect/credential?kind=secret&kindMode=required&name=parallel-api-key&provider=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai)
+   and paste the key. The link limits the key to `api.parallel.ai` and fills
+   in Provider. Keep that provider: it makes the key fill this package's need,
+   and without it, calls fail with `credential_unbound`.
+3. Tell Kody how Parallel expects the key; a link cannot set this. On the
+   key's page under Credentials in Kody, set Inject to the header `x-api-key`
+   with the format `{value}`. Without it, Kody sends the key as a Bearer
+   header and Parallel answers 401. Or ask your agent to set it with Kody's
+   `credentialUpdate` operation, through the MCP `api` tool; Kody refuses an
+   inject change from `execute`.
 4. Ask your agent to run a search. If it returns results, the key works.
 
 Your key never passes through the agent. Never paste it into a chat.
