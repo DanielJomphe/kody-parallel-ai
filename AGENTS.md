@@ -149,9 +149,10 @@ module as `research-poll.js` in a folder outside this checkout:
 import researchGet from 'kody:@danj/parallel/research-get'
 
 export default async function main({ runId }) {
-  const deadline = Date.now() + 30 * 60_000
+  const firstCheck = Date.now()
   while (true) {
     const run = await researchGet({ runId })
+    const deadline = (Date.parse(run.createdAt) || firstCheck) + 30 * 60_000
     if (!run.retryAfterSeconds || Date.now() >= deadline) return run
     await new Promise((resolve) => setTimeout(resolve, run.retryAfterSeconds * 1000))
   }
@@ -163,13 +164,12 @@ npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":
 ```
 
 - It returns the last `research-get` result: act on it as steps 4 and 5 say.
-  A result that still has `retryAfterSeconds` means that the 30 minutes ran
-  out.
+  A result that still has `retryAfterSeconds` means that about 30 minutes
+  have passed since Parallel created the run, so a rerun does not extend them.
 - Start the command in the background: it can outlast your shell's limit.
 - If the command stops early or throws, such as on a timeout, wait a minute,
   then run it again with the same `runId`. A status check is free and starts
-  nothing new. If it throws again, see "Errors" below. Count the 30 minutes
-  of step 5 from the first run, not from the rerun.
+  nothing new. If it throws again, see "Errors" below.
 
 Never loop like this inside a hosted Kody run, such as the hosted `execute`
 tool, a package handler, or a job: the run's time limit can cut the loop off.
