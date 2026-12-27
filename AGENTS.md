@@ -167,9 +167,19 @@ npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":
   A result that still has `retryAfterSeconds` means that the 30 minutes ran
   out.
 - Start the command in the background: it can outlast your shell's limit.
-- If the command stops early or throws, such as on a timeout, wait a minute,
-  then run it again with the same `runId`. A status check is free and starts
-  nothing new. If it throws again, see "Errors" below.
+- If Kody limits the command, its error says when to try again, such as
+  `Too many requests for this API token (300 per 60s). Retry after 60s.` Wait
+  the time after "Retry after", not the window in parentheses, then run the
+  command again with the same `runId`, each time Kody says so. If that wait
+  would end after the 30 minutes below, do not wait: do step 5 now, and tell
+  the user Kody's message too.
+- If the error says that a Kody plan limit is used up, such as
+  `CPU time (ms) include used up: ...`, do not run the command again. Tell the
+  user the message and the run id.
+- If the command stops early or throws in any other way, such as on a timeout
+  or a Parallel error, wait a minute, then run it again with the same `runId`.
+  A status check is free and starts nothing new. If it throws again, see
+  "Errors" below.
 - Once about 30 minutes have passed since `research-start`, stop the command
   if it still runs, do not rerun it to keep waiting, and do step 5.
 
