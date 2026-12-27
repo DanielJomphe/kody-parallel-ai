@@ -167,19 +167,22 @@ npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":
   A result that still has `retryAfterSeconds` means that the 30 minutes ran
   out.
 - Start the command in the background: it can outlast your shell's limit.
-- If Kody limits the command, its error says when to try again, such as
-  `Too many requests for this API token (300 per 60s). Retry after 60s.` Wait
-  the time after "Retry after", not the window in parentheses, then run the
-  command again with the same `runId`, each time Kody says so. If that wait
-  would end after the 30 minutes below, do not wait: do step 5 now, and tell
-  the user Kody's message too.
-- If the error says that a Kody plan limit is used up, such as
-  `CPU time (ms) include used up: ...`, do not run the command again. Tell the
-  user the message and the run id.
-- If the command stops early or throws in any other way, such as on a timeout
-  or a Parallel error, wait a minute, then run it again with the same `runId`.
-  A status check is free and starts nothing new. If it throws again, see
-  "Errors" below.
+- Each time the command stops early or throws, act on the first of these that
+  fits its error. A status check is free and starts nothing new: always run
+  the command again with the same `runId`.
+  1. A Kody plan limit is used up, such as `CPU time (ms) include used up: ...`
+     or `Kody plan limit reached ...`: do not run the command again. Tell the
+     user the message and the run id.
+  2. Kody says when to retry, such as `Too many requests for this API token
+     (300 per 60s). Retry after 60s.`: wait the time after "Retry after", then
+     run the command again.
+  3. Kody limits requests without giving a time: wait a minute, then run the
+     command again.
+  4. Anything else, such as a timeout or a Parallel error: wait a minute, then
+     run the command again. If it fails this way again, see "Errors" below.
+- Before any of these waits, check that it ends before 30 minutes have passed
+  since `research-start`. If not, do step 5 now, and tell the user Kody's
+  message when it gave one.
 - Once about 30 minutes have passed since `research-start`, stop the command
   if it still runs, do not rerun it to keep waiting, and do step 5.
 
