@@ -168,8 +168,8 @@ npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":
   out.
 - Start the command in the background: it can outlast your shell's limit.
 - Each time the command stops early or throws, act on the first of these that
-  fits its error. A status check is free and starts nothing new: always run
-  the command again with the same `runId`.
+  fits its error. Any rerun uses the same `runId`: a status check is free and
+  starts nothing new.
   1. A Kody plan limit is used up, such as `CPU time (ms) include used up: ...`
      or `Kody plan limit reached ...`: do not run the command again. Tell the
      user the message and the run id.
