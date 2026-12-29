@@ -151,7 +151,12 @@ import researchGet from 'kody:@danj/parallel/research-get'
 export default async function main({ runId }) {
   const firstCheck = Date.now()
   while (true) {
-    const run = await researchGet({ runId })
+    const run = await researchGet({ runId }).catch((error) => {
+      // The SDK wraps gateway failures. Keep Kody's retry fields in CLI JSON.
+      const cause = error?.cause
+      if (cause?.name === 'KodyGatewayError' && typeof cause.code === 'string') throw cause
+      throw error
+    })
     const deadline = (Date.parse(run.createdAt) || firstCheck) + 30 * 60_000
     if (!run.retryAfterSeconds || Date.now() >= deadline) return run
     await new Promise((resolve) => setTimeout(resolve, run.retryAfterSeconds * 1000))
@@ -159,32 +164,47 @@ export default async function main({ runId }) {
 }
 ```
 
+Run this command in the background. Capture stdout and stderr separately
+in private temporary files outside the checkout so a long report isn't
+truncated. Parse the whole stdout file as JSON even on a nonzero exit.
+
 ```sh
-npx -y @kodycodes/cli@latest execute --file research-poll.js --params '{"runId":"trun_..."}'
+npx -y @kodycodes/cli@latest execute --json --file research-poll.js --params '{"runId":"trun_..."}'
 ```
 
-- It returns the last `research-get` result: act on it as steps 4 and 5 say.
-  A result that still has `retryAfterSeconds` means that the 30 minutes ran
-  out.
-- Start the command in the background: it can outlast your shell's limit.
-- Each time the command stops early or throws, act on the first of these that
-  fits its error. Any rerun uses the same `runId`: a status check is free and
-  starts nothing new.
-  1. A Kody plan limit is used up, such as `CPU time (ms) include used up: ...`
-     or `Kody plan limit reached ...`: do not run the command again. Tell the
-     user the message and the run id.
-  2. Kody says when to retry, such as `Too many requests for this API token
-     (300 per 60s). Retry after 60s.`: wait the time after "Retry after", then
-     run the command again.
-  3. Kody limits requests without giving a time: wait a minute, then run the
-     command again.
-  4. Anything else, such as a timeout or a Parallel error: wait a minute, then
-     run the command again. If it fails this way again, see "Errors" below.
-- Before any of these waits, check that it ends before 30 minutes have passed
-  since `research-start`. If not, do step 5 now, and tell the user Kody's
-  message when it gave one.
-- Once about 30 minutes have passed since `research-start`, stop the command
-  if it still runs, do not rerun it to keep waiting, and do step 5.
+Read `structuredContent.result` as the last run. Follow steps 4 and 5 even
+if the command succeeded. A run with `error` needs no retry. A returned
+`retryAfterSeconds` means the polling time ran out.
+
+Only retry this free status command with the original `runId`. Never
+repeat `research-start`. Keep the same deadline across attempts, 30 minutes
+after the start. If a wait would reach or pass it, stop now. At the deadline
+stop any running command and follow step 5.
+
+For a command failure, read `structuredContent.error` (object or string),
+or the top-level object when `error: true`. Use its `message` or the string
+itself. With missing or broken JSON, stop if stderr shows exhaustion.
+Otherwise treat missing or broken JSON as an ordinary failure. Take the first matching row.
+
+| Signal | Action |
+| --- | --- |
+| Kody reports `entitlement_limit` or a spent plan limit such as “include used up” or “Kody plan limit reached” | Stop even if a retry delay is present. |
+| Kody throttle (`rate_limited`, `org_cpu_budget_exceeded`, numeric status 429, valid `retry_after_seconds` or clear Kody throttling text) | Wait as below, then rerun the status command. |
+| Anything else, including a timeout, a bare connection error or a Parallel SDK string starting with 429 | Wait one minute and retry once in total for this run ID. On a second ordinary failure stop, even after intervening throttles. “Errors” below explains causes but grants no further retries here. |
+
+For a throttle, use `retry_after_seconds` (nonnegative safe integer).
+The CLI already prefers the HTTP Retry-After header. For zero wait one
+minute to avoid a tight loop. If missing or invalid, use an explicit
+positive delay in Kody's message such as “Retry after 90s” or “Retry
+after 90 seconds”. Otherwise wait one minute. A connection error without
+a gateway cause can hide the reason.
+
+When stopping on a command failure, give the run ID and a brief reason.
+Include the advised retry delay if known. Separately report any recognized
+`scope` label (such as `api_token` or `ip`), `limit` and `window_seconds`
+(positive safe integers for the two counts). Omit unknown or invalid
+fields. The window measures usage. It does not set the wait. Keep raw
+errors and logs private. A throttle alone says nothing about sign-in.
 
 Never loop like this inside a hosted Kody run, such as the hosted `execute`
 tool, a package handler, or a job: the run's time limit can cut the loop off.
@@ -195,6 +215,10 @@ Without a shell, make one `research-get` call per hosted run.
 The package is publish-locked on Kody, so Kody refuses any push to its
 `main`. A change goes live only when the user merges a Kody merge request on
 the website. The API cannot merge it (`owner_must_merge`).
+
+For support, record any request IDs printed on `dev check` stderr with
+the outcome, including retry IDs even when the check passes. Omit raw
+logs and secrets.
 
 1. On the user's word, check out `main` with the change, then run
    `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
@@ -280,13 +304,17 @@ export default async function main() {
 Local execute refuses a top-level `return`; keep the code inside
 `export default async function main()`.
 
-Expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
+Never automatically rerun `live-check.js` after a failure. It makes paid
+calls. Only the subsequent status command uses the polling retry rules.
+
+In the summary expect `results` above 0, `read` equal to 1, a `runId`, `processor` equal to
 `lite`, `refusals.processor` equal to `invalid_input`, `refusals.budget`
 equal to `budget`, and `counted` equal to 11, unless
 another caller made a paid call at the same time. If the
 first call throws a budget error, today's budget is already spent: stop and
 tell the user. Then run `research-poll.js` from "Poll in one local run" above
-with that `runId`. Expect `done` to be true, `output.type` to be `text`, and
+with that `runId`. In `structuredContent.result`, expect `done` to be true,
+`output.type` to be `text`, and
 `output.basis` to list citations.
 
 ## Errors

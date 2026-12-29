@@ -127,10 +127,23 @@ package, version 1.1 or later, by your Kody account. Code that calls
 
 Fork the package to change the cap. The cap is the table `TIERS` in
 `src/processors.js`. To allow `ultra2x`, add it to the end of the table with
-its cost in tenths of a cent and its usual times, then publish your fork. To
+its cost in tenths of a cent and its usual times. To
 lower the cap, remove processors from the end. `DEFAULT_PROCESSOR` in the
 same file must stay in the table. The ceiling is `CEILING_MILLS` in
 `src/ledger.js`.
+
+A fork gets later fixes only when you merge them from upstream. Keep your
+choice of processors in `TIERS`, your `DEFAULT_PROCESSOR` and your
+`CEILING_MILLS` while taking any cost corrections. Everything here that
+targets `@danj/parallel` or its package ID acts on upstream. Before using
+the fork and after every merge, substitute your own package name, Git
+remote and package ID everywhere, including in the publish script.
+
+After publishing your fork, check its cap for free. Import `research-options` from
+your fork and compare `tiers` and `ceilingMills` with your settings. Before running any
+live checks, make sure the processor used to test refusal (`ultra2x`
+here) is absent from the imported package's tiers. An allowed processor
+can start an unintended paid run.
 
 The cap covers this package only. Code that calls `api.parallel.ai` directly
 with the same secret is not capped.
@@ -146,6 +159,13 @@ The tests replace `fetch` with a stub and Kody storage with an in-memory
 SQLite database from `node:sqlite` and load through `module.registerHooks`,
 so they need Node 22.15 or later. They
 make no network calls.
+
+For disconnected editing with Node 22.19+, the Kody CLI and dependencies
+already installed, run `kody dev check --offline`. To include a local
+publish build, `kody dev check --build local --offline` still needs the
+npm registry and a cached `workerd` or `KODY_WORKERD_PATH`. The local
+builder can differ from Kody's. Both commands skip server checks. Keep
+the online check in the publish script.
 
 `node scripts/mock-check.mjs` then runs the budget and research exports in
 Kody's local runtime, with a fake key and mock answers from Parallel. It
