@@ -8,15 +8,20 @@ words in `docs/verification.md`.
 
 ## Rules
 
-- Never ask the user for the Parallel API key in chat. To set or replace
-  it, send this link and wait until the user says it is saved:
+- Never ask the user for the Parallel API key in chat. For replacements,
+  first confirm the selected key under "Credential errors". If its name
+  differs from `parallel-api-key`, have the user replace its value on
+  that key's Credentials page. For new setup or a confirmed
+  `parallel-api-key`, send this link.
+  In either case wait until the user says the key is saved.
   `https://kody.codes/connect/credential?kind=secret&kindMode=required&name=parallel-api-key&provider=parallel-api-key&description=Parallel%20API%20key&allowedHosts=api.parallel.ai`
   The link sets the key's provider to `parallel-api-key`, so that the key
   fills the package's declared need. A new key also needs its inject set to
   the header `x-api-key`, format `{value}`, as `README.md` "Set it up" says;
   no link can set it. With the user's OK, set it with `credentialUpdate`
   through the MCP `api` tool: `{ credential_id, inject: { kind: 'header',
-  name: 'x-api-key', format: '{value}' } }`, with the id from `secretList`.
+  name: 'x-api-key', format: '{value}' } }`, using only the `secretList`
+  id that matches the intended key.
   Kody refuses an inject change from `execute`.
 - Deep research costs up to $0.30 per run. Use `pro` (the default) or a
   cheaper processor unless the user asks for `ultra`. When the user asks
@@ -176,12 +181,18 @@ Read `structuredContent.result` as the last run. Follow steps 4 and 5 even
 if the command succeeded. A run with `error` needs no retry. A returned
 `retryAfterSeconds` means the polling time ran out.
 
-Only retry this free status command with the original `runId`. Never
+Parallel charges nothing for status checks. Once usage billing starts for
+the organization, Kody counts $0.02 in credits per 1,000 `execute` run
+records, even on reused workers. Polls in one local execution share a
+record. A retry that creates a new record counts again.
+
+Only retry the status command with the original `runId`. Never
 repeat `research-start`. Keep the same deadline across attempts, 30 minutes
 after the start. If a wait would reach or pass it, stop now. At the deadline
 stop any running command and follow step 5.
 
-For a command failure, read `structuredContent.error` (object or string),
+For a command failure, keep the time and request ID as described under
+"Kody incidents" below. Read `structuredContent.error` (object or string),
 or the top-level object when `error: true`. Use its `message` or the string
 itself. With missing or broken JSON, stop if stderr shows exhaustion.
 Otherwise treat missing or broken JSON as an ordinary failure. Take the first matching row.
@@ -208,7 +219,26 @@ errors and logs private. A throttle alone says nothing about sign-in.
 
 Never loop like this inside a hosted Kody run, such as the hosted `execute`
 tool, a package handler, or a job: the run's time limit can cut the loop off.
-Without a shell, make one `research-get` call per hosted run.
+Without a shell, make one `research-get` call per hosted run. Each such
+run has its own record.
+
+### Kody incidents
+
+For each polling command failure, keep the UTC failure time and any Kody
+request ID, even on recovery. If the error has no timestamp, use the
+command's UTC start and end as a window when known. Never substitute the
+time you read the error or Parallel's run timestamps.
+
+Before diagnosing an unexplained Kody failure, look for an incident notice
+in the existing `execute` error, then check the banner if you already have
+a signed-in Kody page. Otherwise mark the banner unchecked. Report any
+notice. Don't sign in, wait for recovery or change the retry rules above.
+Stop immediately on exhaustion. An incident can go unannounced.
+
+For past failures, compare the UTC time or window with the affected
+service's 90-day history and incident log on [Kody status](https://status.kody.codes/).
+Without timing, leave the match unknown. A match alone can't establish
+the cause, and a gap in the log can't rule out an incident.
 
 ## Publishing
 
@@ -216,9 +246,10 @@ The package is publish-locked on Kody, so Kody refuses any push to its
 `main`. A change goes live only when the user merges a Kody merge request on
 the website. The API cannot merge it (`owner_must_merge`).
 
-For support, record any request IDs printed on `dev check` stderr with
-the outcome, including retry IDs even when the check passes. Omit raw
-logs and secrets.
+For support, record the outcome, each UTC failure time and any request IDs
+printed on `dev check` stderr, including retry IDs even when the check
+passes. Follow "Kody incidents" above for missing times and past failures.
+Omit raw logs and secrets.
 
 1. On the user's word, check out `main` with the change, then run
    `scripts/push-main.sh`. On a clean export of the HEAD commit it runs
@@ -253,8 +284,8 @@ Kody remote.
 
 ## Live checks
 
-Run these with local execute, not the hosted `execute` tool, which Kody
-meters. Save the module below as `live-check.js` in a folder outside this
+Use local `execute` for these checks. Kody's run record pricing above
+also applies to local execution. Save `live-check.js` outside this
 checkout, so that its imports load the published package rather than the
 working tree, and run it from there:
 
@@ -381,10 +412,23 @@ Parallel's own message replaces any of them when Parallel sends one.
 error throws as is, before the budget counts the call and before any
 request. First read `credentials.needs` in `packageGet` for the package that
 runs: this one, or the one that imports it, whose list includes this need with
-`from: '@danj/parallel'`. Expect `status: 'ready'`. `status: 'expired'`
-means the stored key must be replaced: send the secret link above, and do
-not remap the need. Otherwise, for an unbound need, `nearMisses` says why
-each same-named key did not match. Then check the key's provider and inject
+`from: '@danj/parallel'`. Expect `status: 'ready'`.
+
+If a ready key uses an unexpected account, a request returns 401 or the
+key has expired, check Credentials in the intended workspace for the key
+Kody selected for the running package and the rule that selected it.
+If the key is wrong or unclear, report the name and rule when available, never the value. Ask
+the user to confirm the intended key in Credentials and stop. Don't
+change the header, remap the need or send a replacement link.
+
+For a confirmed intended key with `status: 'expired'`, follow the replacement
+instructions in "Rules" without remapping the need. For a 401, check the
+`x-api-key` inject first. If it needs correction, follow "Rules" for approval
+and the matching ID. If the inject is correct and the key needs replacement,
+follow "Rules" for that key's name.
+
+For an unbound need, `nearMisses` says why each same-named key did not
+match. Then check the key's provider and inject
 (see "Rules"); on a key saved without the provider, `credentialUpdate` also
 sets `provider: 'parallel-api-key'`. When there is no key, send the secret
 link above.
@@ -402,7 +446,7 @@ Any other failure throws the `parallel-web` SDK error. A reply error has a
 
 | `status` | Meaning | What to do |
 | --- | --- | --- |
-| 401 | The key is missing or wrong, or its inject is not the `x-api-key` header | Check the inject (see "Rules"), then send the secret link above |
+| 401 | The key is missing or wrong, or its inject is not the `x-api-key` header | Follow "Credential errors" to confirm the selected key before checking its inject or suggesting replacement |
 | 404 | `research-get` got an unknown `runId` | Check the run id |
 | 422 | Parallel refused the input | Read the message and fix the input |
 | 429 | Rate limit | Wait a minute, then try again |

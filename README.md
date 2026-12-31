@@ -31,7 +31,7 @@ before it reaches Parallel. "Daily budget" below explains it.
 
 ## What it does
 
-| Export | Does | Cost per call | Counts against the budget |
+| Export | Does | Parallel cost per call | Counts against the daily budget |
 | --- | --- | --- | --- |
 | `search` | Searches the web. Returns pages with excerpts. | $0.001 in `turbo` or `fast` mode (the default), $0.005 in `basic` or `advanced` | $0.005 |
 | `extract` | Reads 1 to 20 URLs. Returns excerpts, and the full page text on request. | $0.001 per URL | $0.001 per URL |
@@ -39,6 +39,12 @@ before it reaches Parallel. "Daily budget" below explains it.
 | `research-get` | Checks a run. When it is done, returns the report and its citations. | Free | Nothing |
 | `research-options` | Lists the allowed processors with their costs and times, and today's spending. | Free | Nothing |
 | `budget-set` | Sets the daily budget. | Free | Nothing |
+
+The daily budget covers Parallel only. Once usage billing starts for your
+organization, Kody counts $0.02 in credits per 1,000 `execute` run records,
+even when a worker handles multiple runs. Polls within one execution share
+one record. A retry that creates another record counts again. Other Kody
+usage can also cost credits.
 
 Deep research runs on a processor. A slower processor reads more sources.
 Parallel bills a run only when it completes.
@@ -139,8 +145,9 @@ targets `@danj/parallel` or its package ID acts on upstream. Before using
 the fork and after every merge, substitute your own package name, Git
 remote and package ID everywhere, including in the publish script.
 
-After publishing your fork, check its cap for free. Import `research-options` from
-your fork and compare `tiers` and `ceilingMills` with your settings. Before running any
+Parallel charges nothing to check your fork's cap. After publishing it,
+import `research-options` from your fork and compare `tiers` and
+`ceilingMills` with your settings. Before running any
 live checks, make sure the processor used to test refusal (`ultra2x`
 here) is absent from the imported package's tiers. An allowed processor
 can start an unintended paid run.
